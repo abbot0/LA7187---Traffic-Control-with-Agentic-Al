@@ -193,6 +193,8 @@ are 1,080 runs each and dominate the total time.
 | `models/forecaster.pt` | Selected forecaster weights |
 | `test_guard.py` | Unit test for the 30-minute guard; needs no SUMO |
 | `smoke_test/` | Standalone swing-lane safety test |
+| `model_bakeoff2.py` | Supplementary benchmark of 9 forecasters, incl. lane-decision accuracy |
+| `diagnostics/` | Post-hoc validity checks: lane utilisation, lane-change model sweep, capacity sweep |
 | `requirements.txt`, `run_all.sh` | Pinned versions and one-command reproduction |
 
 ## Where evidence is stored
@@ -238,6 +240,35 @@ The independent unit for every statistical comparison is one run, that is one se
 giving n = 10 per scenario and method. Confidence intervals are taken across those 10 seeds within a
 scenario, and paired tests compare two methods seed by seed. Results are never pooled across scenarios,
 and individual vehicles are never treated as independent observations.
+
+## Validity findings (post-hoc, 27-28 November)
+
+Three checks run after the published run set. They do not change any committed number, but they
+bound what the result set can be read to mean.
+
+**Swing-lane utilisation.** When the lane is open to direction A during the S2 peak it carries about
+6% of that direction's vehicles (4.0 against 31.3 and 29.2 on the other two lanes). It is the
+leftmost lane, and SUMO's default keep-right behaviour with `departLane="best"` treats it as an
+overtaking lane. A diagnostic holding the lane permanently open, with no switching at all, made
+delay 25% worse and throughput slightly lower, which is not physically possible for a real extra
+lane. The approved methodology contains no lane-utilisation metric, which is why this was not
+caught during the runs. `diagnostics/lc_models.py`.
+
+**Lane-change model sensitivity.** At a 3,000 veh/h peak, the sign of the result depends on the
+lane-change parameters: default gives 22% utilisation and +27% delay; `lcKeepRight=0` gives 27% and
++28%; `lcKeepRight=0 lcCooperative=0 lcSpeedGain=20` gives 44% and -8%. The aggressive setting is
+not a defensible driver parameterisation, so neither the penalty nor the benefit should be reported
+as a property of reversible lanes. `diagnostics/lc_cong.py`.
+
+**Insertion ceiling.** Corridor throughput caps near 3,300 veh/h because vehicles enter at the start
+of a 1 km edge; at higher demand ~1,400 vehicles sit pending insertion while the lanes run at 30%
+occupancy. The test bed cannot be driven deep into oversaturation. `diagnostics/diag4.py`.
+
+**Demand generator ceiling.** The thinning ceiling of 3,000 veh/h is part of the random stream, so
+it is kept for S1-S5 to preserve reproducibility of the published runs. One consequence: in S4 a
++20% surge landing on a +20% burst bin reaches 3,456 veh/h and is clipped to 3,000. S1, S2, S3 and
+S5 peak at 2,880 and are never clipped. The clipping lowers S4 demand, so it cannot explain the
+proposed method's +33% penalty there.
 
 ## Status and known gaps
 

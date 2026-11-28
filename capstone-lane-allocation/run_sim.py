@@ -20,6 +20,7 @@ NET = os.path.join(HERE, "network", "corridor.net.xml")
 TLS = os.path.join(HERE, "network", "tls.add.xml")
 WARMUP_S = 600
 RUN_S = 130 * 60
+MEASURE_S = RUN_S - WARMUP_S   # 120 min: the window every reported rate is divided by
 HARD_STOP_S = 6 * 3600
 LANES = {"A": "AB_2", "B": "BA_2"}
 OPEN, CLOSED = ["passenger"], ["authority"]
@@ -268,7 +269,7 @@ def summarise(rows, qa, qb, ctrl, n_unfinished, runtime, mon=None):
         out["swing_lane_violations"] = len(mon.violations)
     if ctrl is not None:
         n = len(ctrl.completed)
-        out.update({"switches": n, "switches_per_hour": n / (RUN_S / 3600.0), "unnecessary_switches": ctrl.unnecessary(),
+        out.update({"switches": n, "switches_per_hour": n / (MEASURE_S / 3600.0), "unnecessary_switches": ctrl.unnecessary(),
                     "aborted": sum(1 for e in ctrl.events if e["msg"].startswith("ABORT")),
                     "guard_blocked_decisions": ctrl.blocked_by_guard,
                     "first_switch_time_s": (ctrl.initiated[0] if ctrl.initiated else None)})
@@ -290,6 +291,8 @@ def run(a):
     for j in ("J1", "J2"):
         traci.trafficlight.setProgram(j, prog)
     ctrl = None
+    if a.method == "B4":
+        traci.lane.setAllowed(LANES["A"], OPEN)
     if a.method in ("B3", "P"):
         fc = Forecaster("naive" if a.method == "B3" else a.forecaster, a.model_path)
         ctrl = LaneController(fc, vc=a.vc, ratio=a.ratio, persist=a.persist)
@@ -349,7 +352,7 @@ def run(a):
 if __name__ == "__main__":
     p = argparse.ArgumentParser()
     p.add_argument("--scenario", required=True)
-    p.add_argument("--method", required=True, choices=["B1", "B2", "B3", "P"])
+    p.add_argument("--method", required=True, choices=["B1", "B2", "B3", "P", "B4"])
     p.add_argument("--seed", type=int, required=True)
     p.add_argument("--out", default=os.path.join(HERE, "results", "eval"))
     p.add_argument("--vc", type=float, default=0.90)
