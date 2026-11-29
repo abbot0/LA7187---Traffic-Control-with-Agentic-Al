@@ -1,0 +1,40 @@
+<additional>
+  <tlLogic id="J1" type="static" programID="b1" offset="0">
+    <phase duration="50" state="rrGGGGrrrr"/>
+    <phase duration="3" state="rryyyyrrrr"/>
+    <phase duration="2" state="rrrrrrrrrr"/>
+    <phase duration="30" state="GGrrrrGGGG"/>
+    <phase duration="3" state="yyrrrryyyy"/>
+    <phase duration="2" state="rrrrrrrrrr"/>
+  </tlLogic>
+  <tlLogic id="J1" type="actuated" programID="b2" offset="0">
+    <param key="max-gap" value="3.0"/>
+    <param key="detector-gap" value="3.0"/>
+    <param key="show-detectors" value="false"/>
+    <phase duration="30" minDur="15" maxDur="60" state="rrGGGGrrrr"/>
+    <phase duration="3" minDur="3" maxDur="3" state="rryyyyrrrr"/>
+    <phase duration="2" minDur="2" maxDur="2" state="rrrrrrrrrr"/>
+    <phase duration="15" minDur="8" maxDur="30" state="GGrrrrGGGG"/>
+    <phase duration="3" minDur="3" maxDur="3" state="yyrrrryyyy"/>
+    <phase duration="2" minDur="2" maxDur="2" state="rrrrrrrrrr"/>
+  </tlLogic>
+  <tlLogic id="J2" type="static" programID="b1" offset="0">
+    <phase duration="50" state="rrrrrrGGGG"/>
+    <phase duration="3" state="rrrrrryyyy"/>
+    <phase duration="2" state="rrrrrrrrrr"/>
+    <phase duration="30" state="GGGGGGrrrr"/>
+    <phase duration="3" state="yyyyyyrrrr"/>
+    <phase duration="2" state="rrrrrrrrrr"/>
+  </tlLogic>
+  <tlLogic id="J2" type="actuated" programID="b2" offset="0">
+    <param key="max-gap" value="3.0"/>
+    <param key="detector-gap" value="3.0"/>
+    <param key="show-detectors" value="false"/>
+    <phase duration="30" minDur="15" maxDur="60" state="rrrrrrGGGG"/>
+    <phase duration="3" minDur="3" maxDur="3" state="rrrrrryyyy"/>
+    <phase duration="2" minDur="2" maxDur="2" state="rrrrrrrrrr"/>
+    <phase duration="15" minDur="8" maxDur="30" state="GGGGGGrrrr"/>
+    <phase duration="3" minDur="3" maxDur="3" state="yyyyyyrrrr"/>
+    <phase duration="2" minDur="2" maxDur="2" state="rrrrrrrrrr"/>
+  </tlLogic>
+</additional>
