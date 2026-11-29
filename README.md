@@ -1,0 +1,319 @@
+# AI-Based Predictive Dynamic Lane Allocation
+
+Forecast-driven reversible-lane allocation with adaptive traffic signals, evaluated in SUMO.
+
+Capstone project LA7187 — Traffic Control with Agentic AI.
+
+## Project aim
+
+On urban corridors with strongly directional (tidal) peak demand the lane split is fixed, so one
+direction queues while the opposite direction has spare capacity. Adaptive signals redistribute green
+time but cannot add a lane to the busy direction, and reactive reversible-lane schemes change the lane
+only after the imbalance has appeared.
+
+This project asks whether forecasting 15-minute directional demand and driving a reversible-lane policy
+from that forecast reduces average delay per vehicle compared with (1) fixed-time signals, (2) adaptive
+signals alone, and (3) reactive lane allocation, when all four are tested on identical traffic scenarios
+and random seeds.
+
+The study is **simulation only**. It covers one 1.0 km signalised corridor (speed limit 50 km/h) with two
+lanes per direction and one reversible median lane. Opening and closing the swing lane is modelled as a
+lane-permission change in SUMO, standing in for bollard or road-stud actuation. No hardware is built and
+no deployment is claimed. Out of scope: city-wide networks, physical deployment, legal approval,
+driver-behaviour studies, pedestrians and cyclists, accidents.
+
+**Nothing in this repository should be read as a demonstrated improvement.** The performance figures in
+the methodology are evaluation targets. Measured outcomes live in `results/` and are reported in the
+project's result-analysis record, with every scenario included, whether or not the proposed method wins.
+
+## Team
+
+- Ayush Mehta
+- Manthan Mehra
+
+Both members follow the single agreed Final Team Methodology, so the corridor, forecast horizon,
+lane-clearance safety rule, scenarios, baselines and metrics are identical across the team's work.
+
+## Data source, licence and permissions
+
+All data is simulated. No personal data is collected or processed, so no consent is required.
+
+- Demand is a **synthetic** profile defined in `gen_demand.py`. No public count data is used, so no data
+  licence applies to the demand.
+- SUMO is open source under EPL-2.0.
+- Vehicles are passenger cars with SUMO default car-following and driver parameters, unchanged between
+  methods.
+- Route files are generated once per scenario and seed and then frozen, so every method sees identical
+  arrivals and comparisons are paired.
+
+## Scenarios
+
+Rates are vehicles per hour per direction (A / B), linearly interpolated between the listed minutes.
+Each run is 130 minutes; the first 10 minutes are warm-up and are excluded from the metrics.
+
+| Scenario | Pattern |
+|---|---|
+| S1 | Balanced: 1,200 / 1,200 throughout |
+| S2 | Morning tidal: 1,200/1,200 to t=30; ramp to 2,400/800 by t=50; hold to t=100; back to 1,200/1,200 by t=120 |
+| S3 | Evening tidal: S2 with directions swapped |
+| S4 | S2 plus three 5-minute +20% surges on the heavy direction, drawn per seed between t=50 and t=95, at least 10 min apart |
+| S5 | Reversal: peak on A, then crossing over to a peak on B mid-run |
+
+Side streets carry a constant 250 veh/h per approach, through traffic only. Arrivals are Poisson, with a
+burst rule applying a x1.2 multiplier to a 5-minute bin with probability 0.10, drawn from the seed.
+
+Seed sets do not overlap: evaluation 1–10, calibration 101–110, forecaster history 201–245
+(train 201–230, validation 231–235, test 236–245).
+
+## Methods compared
+
+| Key | Method |
+|---|---|
+| `B1` | Fixed-time signals, static lanes (90 s cycle; main 50 s green, side 30 s green; swing lane closed) |
+| `B2` | SUMO actuated signals, static lanes (main 15–60 s, side 8–30 s, gap 3.0 s) |
+| `B3` | Actuated signals + reactive lane allocation from the measured last-15-minute flow |
+| `P`  | Actuated signals + forecast-driven lane policy (the proposed method) |
+
+B3 and the proposed method share the same trigger and revert rules, the same 10-minute hold, the same cap
+of 4 switches per hour and the same clearance sequence. They differ only in whether the lane decision uses
+a measured flow or a forecast.
+
+**Clearance sequence.** Close the lane entry and show a 20 s warning; wait until the lane is observed empty
+and about 72 s of free-flow traversal has passed; allow a 5 s buffer; open the lane in the new direction.
+If the lane is not empty after 180 s the switch is cancelled, the previous direction is reopened, and the
+cancellation is logged.
+
+## Forecaster
+
+An LSTM and a GRU of the same size (1 layer, 64 units, dropout 0.1, Adam 1e-3, batch 64, up to 100 epochs,
+early stopping patience 10) are each trained over 3 seeds. The model with the lower mean validation MAE is
+selected; if the two are within 1%, the GRU is selected. No other selection is permitted.
+
+Input: the last 30 one-minute counts per direction. Output: the total count per direction over the next
+15 minutes, converted to veh/h by multiplying by 4. Forecasts refresh every 60 s.
+
+On the run set recorded in `results/forecast_results.json`, the two models fell within 1% on mean
+validation MAE, so the **GRU** was selected by the pre-set rule. The selected weights are in
+`models/forecaster.pt`.
+
+### Start of run
+
+Counting starts at t=0, so the 10-minute warm-up is excluded from the metrics only, not from the history.
+Before t=30 min the input window is left-padded with zeros. No assumption is made about what a recurrent
+network outputs for a padded window — it is outside the training distribution and the result is not
+necessarily lower than the true value. The safeguard is therefore a hard rule, not a model property: the
+policy may not change the lane before t=30 min. For B3 the start-up effect can be stated exactly, because
+its estimate is a sum of counts, and zero-padding strictly reduces a sum.
+
+## Calibration
+
+Thresholds are not fixed by the method. B3 and the proposed method each run the same 27-candidate grid on
+seeds 101–110 over S2–S5: v/c trigger {0.85, 0.90, 0.95} x ratio {1.3, 1.5, 1.7} x persistence {2, 3, 4}.
+The winner is the candidate with the lowest mean delay that stays within 4 switches per hour, and it is
+frozen before any evaluation run.
+
+Settings frozen from that grid (full candidate tables in `results/calib_B3.json` and `results/calib_P.json`):
+
+| Method | v/c trigger | Ratio | Persistence |
+|---|---|---|---|
+| B3 | 0.85 | 1.5 | 3 |
+| Proposed | 0.85 | 1.7 | 3 |
+
+No candidate tied with either winner in the run set that produced these results, so no tie-break was
+applied. Both winners sit inside the 4-switches-per-hour cap, at 1.13 per hour for B3 and 1.34 for the
+proposed method. An earlier calibration, made before the 30-minute guard existed, gave the proposed
+method 0.95 / 1.3 / 2 and did contain ties; those values are superseded and appear nowhere in the
+reported runs.
+
+The values 0.90 / 1.5 / 3 that appear in earlier methodology drafts were pre-calibration defaults and are
+examples only.
+
+## Install
+
+Environment captured from the machine that produced the runs, raw output in `environment.txt`:
+Linux 6.18 x86-64, Python 3.13.18, eclipse-sumo 1.28.0, libsumo 1.28.0, traci 1.28.0, sumolib 1.28.0,
+PyTorch 2.15.0, numpy 2.5.3, scipy 1.18.1, matplotlib 3.11.2. All pinned in `requirements.txt`.
+(History: an earlier revision of this file recorded Python 3.13.16 and PyTorch 2.14.1; those came
+from a previous environment whose runs were discarded and are not the versions behind any reported
+result.)
+
+```sh
+python3 -m venv .venv && . .venv/bin/activate
+pip install -r requirements.txt
+```
+
+SUMO is installed from PyPI, so no separate SUMO_HOME setup is needed.
+
+## How to run
+
+Full sequence, in order. `run_all.sh` performs all of it.
+
+```sh
+# 0. Safety rules (runs without SUMO)
+python3 -I test_guard.py
+
+# 1. Network and signal programs (B1 static, B2 actuated)
+python3 build_network.py
+
+# 2. Simulated history for the forecaster (B2, static lanes, seeds 201-245)
+python3 -I run_batch.py B2 S1,S2,S3,S4,S5 201-245 results/train
+
+# 3. Train LSTM and GRU, select by validation MAE -> models/forecaster.pt
+python3 -I train_forecast.py
+
+# 4. Calibration grids, seeds 101-110, S2-S5
+python3 -I calibrate.py B3
+python3 -I calibrate.py P
+
+# 5. Evaluation runs on seeds 1-10 with the frozen settings
+python3 -I run_batch.py B1,B2 S1,S2,S3,S4,S5 1-10 results/eval
+python3 -I run_batch.py B3    S1,S2,S3,S4,S5 1-10 results/eval 0.85 1.5 3 naive
+python3 -I run_batch.py P     S1,S2,S3,S4,S5 1-10 results/eval 0.85 1.7 3 model
+
+# 6. Tables, confidence intervals and paired tests
+python3 -I analyze.py
+```
+
+Single run, for inspection or debugging:
+
+```sh
+python3 -I run_sim.py --scenario S2 --method P --seed 1 --vc 0.85 --ratio 1.7 --persist 3 --out results/test
+```
+
+Runs are skipped if their output JSON already exists, so an interrupted batch can be restarted with the
+same command. Batches use all but one core. A single run takes a few seconds; the two calibration grids
+are 1,080 runs each and dominate the total time.
+
+## Repository layout
+
+| Path | Contents |
+|---|---|
+| `build_network.py` | Corridor network, swing-lane copies, fixed-time and actuated signal programs |
+| `gen_demand.py` | Demand generation per scenario and seed |
+| `run_sim.py` | One run: simulation loop, lane controller, clearance, metrics |
+| `run_batch.py` | Parallel batches of runs |
+| `forecast_model.py`, `train_forecast.py` | LSTM/GRU definition, training, model selection |
+| `calibrate.py` | 27-candidate grid and winner selection |
+| `analyze.py`, `aggregate.py` | Means, 95% confidence intervals, paired t-test and Wilcoxon |
+| `network/` | Generated network and signal program files |
+| `models/forecaster.pt` | Selected forecaster weights |
+| `test_guard.py` | Unit test for the 30-minute guard; needs no SUMO |
+| `smoke_test/` | Standalone swing-lane safety test |
+| `model_bakeoff2.py` | Supplementary benchmark of 9 forecasters, incl. lane-decision accuracy |
+| `diagnostics/` | Post-hoc validity checks: lane utilisation, lane-change model sweep, capacity sweep |
+| `requirements.txt`, `run_all.sh` | Pinned versions and one-command reproduction |
+
+## Where evidence is stored
+
+Per-run records are written as JSON, one file per scenario, method and seed. Each record holds the run's
+settings, its seed, the demand metadata, the full lane-switch log with the time and duration of every
+clearance, the count of cancelled switches, and all metrics.
+
+| Path | Contents |
+|---|---|
+| `results/train/` | Forecaster history runs (seeds 201–245) |
+| `results/calib/<method>/<setting>/` | Calibration runs, one folder per grid candidate |
+| `results/calib_B3.json`, `results/calib_P.json` | Full candidate tables and the selected winner |
+| `results/forecast_results.json` | LSTM and GRU validation and test errors, baselines, selected model |
+| `results/eval/` | Evaluation runs, seeds 1–10, all four methods |
+| `results/eval/all_runs.csv` | One row per run |
+| `results/final_means.csv` | Mean and 95% CI half-width per scenario, method and metric |
+| `results/final_summary.json` | Means plus paired comparisons with percentage change and p-values |
+
+Raw SUMO `tripinfo` output is compressed next to each run but is **not** committed, because of its size.
+The derived metrics and the full switch logs are in the per-run JSON, which is committed.
+
+The shared methodology evidence folder for the course portal is linked in the project record. Its contents
+mirror this repository, plus the smoke test.
+
+## Metrics
+
+Average delay per vehicle and travel time; mean and maximum queue length per direction; congestion
+duration, meaning the time a downstream stop-line queue exceeds 150 m, sampled every 10 s; throughput;
+switches per hour, cancelled switches, and unnecessary switches, defined as a switch reversed within
+20 minutes of completion and applied equally to B3 and the proposed method; and forecast MAE, RMSE and
+floored MAPE.
+
+The percentage error measure is labelled **floored MAPE** wherever it appears: the denominator is replaced
+by 1 veh/h whenever an actual value falls below 1 veh/h. The number of scored windows using the floor is
+reported alongside the figure; if no window uses it, floored MAPE equals ordinary MAPE, and that is stated
+rather than assumed.
+
+Forecast error is scored only on complete windows — a full 30-minute input and a full 15 minutes of actual
+counts afterwards — so no padded window and no partial end-of-run window is scored.
+
+The independent unit for every statistical comparison is one run, that is one seed within one scenario,
+giving n = 10 per scenario and method. Confidence intervals are taken across those 10 seeds within a
+scenario, and paired tests compare two methods seed by seed. Results are never pooled across scenarios,
+and individual vehicles are never treated as independent observations.
+
+## Validity findings (post-hoc, 27-28 November)
+
+Three checks run after the published run set. They do not change any committed number, but they
+bound what the result set can be read to mean.
+
+**Swing-lane utilisation.** When the lane is open to direction A during the S2 peak it carries about
+6% of that direction's vehicles (4.0 against 31.3 and 29.2 on the other two lanes). It is the
+leftmost lane, and SUMO's default keep-right behaviour with `departLane="best"` treats it as an
+overtaking lane. A diagnostic holding the lane permanently open, with no switching at all, made
+delay 25% worse and throughput slightly lower, which is not physically possible for a real extra
+lane. The approved methodology contains no lane-utilisation metric, which is why this was not
+caught during the runs. `diagnostics/lc_models.py`.
+
+**Lane-change model sensitivity.** At a 3,000 veh/h peak, the sign of the result depends on the
+lane-change parameters: default gives 22% utilisation and +27% delay; `lcKeepRight=0` gives 27% and
++28%; `lcKeepRight=0 lcCooperative=0 lcSpeedGain=20` gives 44% and -8%. The aggressive setting is
+not a defensible driver parameterisation, so neither the penalty nor the benefit should be reported
+as a property of reversible lanes. `diagnostics/lc_cong.py`.
+
+**Insertion ceiling.** Corridor throughput caps near 3,300 veh/h because vehicles enter at the start
+of a 1 km edge; at higher demand ~1,400 vehicles sit pending insertion while the lanes run at 30%
+occupancy. The test bed cannot be driven deep into oversaturation. `diagnostics/diag4.py`.
+
+**Demand generator ceiling.** The thinning ceiling of 3,000 veh/h is part of the random stream, so
+it is kept for S1-S5 to preserve reproducibility of the published runs. One consequence: in S4 a
++20% surge landing on a +20% burst bin reaches 3,456 veh/h and is clipped to 3,000. S1, S2, S3 and
+S5 peak at 2,880 and are never clipped. The clipping lowers S4 demand, so it cannot explain the
+proposed method's +33% penalty there.
+
+## Status and known gaps
+
+Current as of 29 November 2026. Earlier statements in this file about pending work are history and
+are labelled as such.
+
+- **Complete.** Both calibration grids and the full 200-run evaluation set were executed with the
+  code in this repository, including the 30-minute guard and the swing-lane violation counter.
+  Calibration finished and the thresholds were frozen before any evaluation run. Every per-run
+  record carries the guard count, first-switch time and violation count.
+- **Measured safety record**, all 200 runs: zero vehicles on a closed swing lane, zero cancelled
+  clearances, earliest switch at t = 1,800 s exactly (the guard boundary), 11 decisions refused by
+  the guard. These are saved run summaries, not a claim about real roads.
+- **History.** A revision of this file before 24 November described the guard and the violation
+  counter as not yet implemented, and a revision before 29 November gave the proposed method's
+  thresholds as 0.95 / 1.3 / 2 from a calibration made before the guard existed. Both statements are
+  superseded; the frozen settings behind every reported result are 0.85 / 1.5 / 3 for B3 and
+  0.85 / 1.7 / 3 for the proposed method.
+
+### Changing settings: use a new output folder
+
+`run_batch.py` skips any run whose output JSON already exists, which makes an interrupted batch
+cheap to restart. The hazard is that re-running with different thresholds into the same folder would
+silently keep the old results. Two protections are in place. The runner now compares the thresholds
+recorded inside an existing file against the ones requested and refuses to skip on a mismatch,
+reporting the conflict instead. And `run_all.sh` reads the frozen winners from
+`results/calib_B3.json` and `results/calib_P.json` rather than carrying hard-coded numbers that can
+drift away from the calibration. When you deliberately change settings, write to a new folder, for
+example `results/eval_vc090`, and keep the old one.
+
+### Known limits of the study
+
+- Entry counts for the forecaster come from vehicle departures into the corridor, not from detectors.
+- Delay is SUMO `timeLoss` plus insertion delay, so vehicles held at insertion are not ignored.
+- The B2 actuated behaviour follows SUMO's actuated controller and has not been separately verified
+  against the SUMO documentation.
+- Synthetic demand, default driver parameters, one corridor, no field validation, and a clearance
+  rule modelled as a permission change rather than a physical or legal design.
+
+## Licence
+
+Code in this repository is for coursework. SUMO is used under EPL-2.0.

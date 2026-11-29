@@ -1,0 +1,3 @@
+<configuration><input><net-file value="net.net.xml"/><route-files value="rou.xml"/></input>
+<time><begin value="0"/><end value="900"/><step-length value="1"/></time>
+<processing><seed value="1"/></processing></configuration>
