@@ -66,8 +66,24 @@ class LaneController:
     def log(self, t, msg, **kw):
         self.events.append({"t": t, **{"msg": msg}, **kw})
 
+    # Junction-internal lanes are separate lanes in SUMO and inherit the directional lane's
+    # permissions when the network is built. Setting the directional lane alone leaves the
+    # internal lane closed, so a vehicle can enter the swing lane but cannot cross the junction
+    # from it. Every permission change must therefore cover both.
+    _via_cache = {}
+
+    @staticmethod
+    def via_lanes(lane):
+        if lane not in LaneController._via_cache:
+            LaneController._via_cache[lane] = [l[4] for l in traci.lane.getLinks(lane)
+                                               if len(l) > 4 and l[4] and l[4].startswith(":")]
+        return LaneController._via_cache[lane]
+
     def _set(self, d, open_):
-        traci.lane.setAllowed(LANES[d], OPEN if open_ else CLOSED)
+        perm = OPEN if open_ else CLOSED
+        traci.lane.setAllowed(LANES[d], perm)
+        for v in LaneController.via_lanes(LANES[d]):
+            traci.lane.setAllowed(v, perm)
 
     def decide(self, t, cA, cB):
         fA, fB = self.f(cA, cB)
@@ -184,6 +200,8 @@ class SwingLaneMonitor:
     def step(self, t, open_dir):
         for d in ("A", "B"):
             ids = set(traci.lane.getLastStepVehicleIDs(LANES[d]))
+            for v in LaneController.via_lanes(LANES[d]):
+                ids |= set(traci.lane.getLastStepVehicleIDs(v))
             if d == open_dir:
                 self.closed_since[d] = None
                 self.grandfathered[d] = set()
@@ -293,10 +311,16 @@ def run(a):
     ctrl = None
     if a.method == "B4":
         traci.lane.setAllowed(LANES["A"], OPEN)
+        for v in LaneController.via_lanes(LANES["A"]):
+            traci.lane.setAllowed(v, OPEN)
     if a.method in ("B3", "P"):
         fc = Forecaster("naive" if a.method == "B3" else a.forecaster, a.model_path)
         ctrl = LaneController(fc, vc=a.vc, ratio=a.ratio, persist=a.persist)
     mon = SwingLaneMonitor()
+    lane_occ = {i: 0 for i in range(3)}      # vehicle-seconds on each AB lane
+    lane_disch = {i: 0 for i in range(3)}    # vehicles discharged from each AB lane
+    lane_prev = {}
+    lane_n = 0
     cA, cB = [0] * 31, [0] * 31   # per-minute entry counts; index = minute
     qa, qb, qts = [], [], []
     series = {"cA": [], "cB": []}
@@ -313,6 +337,17 @@ def run(a):
             elif v[0] == "B":
                 cB[m] += 1
         mon.step(t, ctrl.state if ctrl is not None and ctrl.state in ("A", "B") else None)
+        if WARMUP_S <= t <= RUN_S:
+            cur_l = {}
+            for i in range(3):
+                vids = traci.lane.getLastStepVehicleIDs(f"AB_{i}")
+                for v in vids:
+                    cur_l[v] = i
+                lane_occ[i] += len(vids)
+            for v in set(lane_prev) - set(cur_l):
+                lane_disch[lane_prev[v]] += 1
+            lane_prev = cur_l
+            lane_n += 1
         if t % 10 == 0 and WARMUP_S <= t <= RUN_S:
             qa.append(queue_len(["AB_0", "AB_1", "AB_2"]))
             qb.append(queue_len(["BA_0", "BA_1", "BA_2"]))
@@ -336,6 +371,12 @@ def run(a):
     res.update({"tag": tag, "scenario": a.scenario, "method": a.method, "seed": a.seed, "demand": meta,
                 "params": {"vc": a.vc, "ratio": a.ratio, "persist": a.persist, "forecaster": a.forecaster
                            if a.method == "P" else ("measured15" if a.method == "B3" else None)}})
+    to = sum(lane_occ.values()); td = sum(lane_disch.values())
+    res["lane_utilisation_AB"] = {
+        "occupancy_mean_veh": {i: (lane_occ[i] / lane_n if lane_n else 0) for i in range(3)},
+        "occupancy_share_pct_swing": (lane_occ[2] / to * 100 if to else 0),
+        "discharged_veh": dict(lane_disch),
+        "flow_share_pct_swing": (lane_disch[2] / td * 100 if td else 0)}
     res["swing_lane_violation_log"] = mon.violations
     if ctrl is not None:
         res["events"] = ctrl.events

@@ -247,38 +247,72 @@ giving n = 10 per scenario and method. Confidence intervals are taken across tho
 scenario, and paired tests compare two methods seed by seed. Results are never pooled across scenarios,
 and individual vehicles are never treated as independent observations.
 
-## Validity findings (post-hoc, 27-28 November)
+## Network fault found 30 November, and the corrected re-run
 
-Three checks run after the published run set. They do not change any committed number, but they
-bound what the result set can be read to mean.
+A first complete 200-run evaluation set showed no benefit from the lane policy in any scenario and a
++33% delay penalty under surge demand. Adding the lane-utilisation metric that the approved
+methodology lacked revealed why.
 
-**Swing-lane utilisation.** When the lane is open to direction A during the S2 peak it carries about
-6% of that direction's vehicles (4.0 against 31.3 and 29.2 on the other two lanes). It is the
-leftmost lane, and SUMO's default keep-right behaviour with `departLane="best"` treats it as an
-overtaking lane. A diagnostic holding the lane permanently open, with no switching at all, made
-delay 25% worse and throughput slightly lower, which is not physically possible for a real extra
-lane. The approved methodology contains no lane-utilisation metric, which is why this was not
-caught during the runs. `diagnostics/lc_models.py`.
+**The fault.** When netconvert builds the network it assigns vehicle-class permissions to the short
+junction-internal lanes, inheriting them from the directional lane each one continues. The swing lane
+is built closed, so its internal continuation through J2 (`:J2_7_2`) was built closed with it, and
+`traci.lane.setAllowed` on the directional lane at runtime did not change it. The lane could be
+entered and had no exit through the junction. Across all 200 runs of that set it discharged zero
+vehicles and carried 0.0% of its direction's flow. `traci.lane.getBestLanes` reports 0.0 m of usable
+continuation for it, which is the direct confirmation. `diagnostics/lane_flow.py`.
 
-**Lane-change model sensitivity.** At a 3,000 veh/h peak, the sign of the result depends on the
-lane-change parameters: default gives 22% utilisation and +27% delay; `lcKeepRight=0` gives 27% and
-+28%; `lcKeepRight=0 lcCooperative=0 lcSpeedGain=20` gives 44% and -8%. The aggressive setting is
-not a defensible driver parameterisation, so neither the penalty nor the benefit should be reported
-as a property of reversible lanes. `diagnostics/lc_cong.py`.
+**The fix.** `LaneController._set` now applies the same permission to every internal lane returned by
+`traci.lane.getLinks(lane)[i][4]` for the lane being changed, resolved once per lane and cached.
+
+**The re-run.** Both calibration grids were re-run from scratch on seeds 101-110, because the original
+thresholds had been tuned against an unusable lane, and the full 200-run evaluation set was re-run.
+Corrected results are in `results/eval_fixed/`; the original set is kept unchanged in `results/eval/`.
+The side-by-side is `results/comparison/corrected_vs_original.txt`.
+
+Frozen thresholds on the corrected network: **B3 0.85 / 1.5 / 2** and **proposed 0.85 / 1.3 / 3**.
+
+**Corrected swing-lane use**, share of its direction's discharged flow while allocated: 21.3% in S2,
+21.7% in S4, 16.0% in S5, against 0.0% everywhere in the original set. Occupancy share and flow share
+are now recorded as separate fields in every run record; an earlier revision of this file reported
+occupancy share as if it were share of traffic, which it is not.
+
+**Withdrawn.** A revision of this file before 30 November attributed low swing-lane use to SUMO's
+keep-right behaviour and `departLane="best"`, and reported a lane-change-parameter sweep as evidence
+that the sign of the result depended on driver parameters. That diagnosis was wrong. The cause was the
+internal-lane permission above. The lane-change sweep was run on the faulty network and its numbers
+should not be used.
 
 **Insertion ceiling.** Corridor throughput caps near 3,300 veh/h because vehicles enter at the start
-of a 1 km edge; at higher demand ~1,400 vehicles sit pending insertion while the lanes run at 30%
-occupancy. The test bed cannot be driven deep into oversaturation. `diagnostics/diag4.py`.
+of a 1 km edge. The test bed cannot be driven deep into oversaturation. This finding stands; it does
+not involve the swing lane. `diagnostics/diag4.py`.
 
-**Demand generator ceiling.** The thinning ceiling of 3,000 veh/h is part of the random stream, so
-it is kept for S1-S5 to preserve reproducibility of the published runs. One consequence: in S4 a
-+20% surge landing on a +20% burst bin reaches 3,456 veh/h and is clipped to 3,000. S1, S2, S3 and
-S5 peak at 2,880 and are never clipped. The clipping lowers S4 demand, so it cannot explain the
-proposed method's +33% penalty there.
+**Demand generator ceiling.** The thinning ceiling of 3,000 veh/h is part of the random stream, so it
+is kept for S1-S5 to preserve reproducibility. One consequence: in S4 a +20% surge landing on a +20%
+burst bin reaches 3,456 veh/h and is clipped to 3,000. S1, S2, S3 and S5 peak at 2,880 and are never
+clipped. The clipping lowers S4 demand.
+
+## Headline results (corrected set)
+
+Mean delay per vehicle, seconds, 10 seeds per cell:
+
+| Scenario | B1 fixed | B2 actuated | B3 reactive | Proposed |
+|---|---|---|---|---|
+| S1 balanced | 25.5 | 17.2 | 17.2 | 17.2 |
+| S2 morning tidal | 185.2 | 26.3 | 18.6 | 18.4 |
+| S3 evening tidal | 195.1 | 27.2 | 18.4 | 18.3 |
+| S4 surges | 237.3 | 38.5 | 19.0 | 18.9 |
+| S5 mid-run reversal | 116.4 | 25.2 | 19.8 | 18.7 |
+
+Proposed vs B2: -30.2% S2, -33.0% S3, -51.0% S4, -25.8% S5, all p < 0.001 paired t and p = 0.002
+Wilcoxon; S1 -0.3%, not significant.
+
+Proposed vs B3, which isolates forecasting: S5 -5.7% (p_t < 0.001, p_w = 0.002); S2 -1.2%
+(p_t = 0.008) which is 0.2 s per vehicle; S1, S3, S4 not significant. In S1 the proposed method makes
+0.4 unnecessary switches per run and B3 makes none.
 
 ## Status and known gaps
 
-Current as of 29 November 2026. Earlier statements in this file about pending work are history and
+Current as of 30 November 2026. Earlier statements in this file about pending work are history and
 are labelled as such.
 
 - **Complete.** Both calibration grids and the full 200-run evaluation set were executed with the
@@ -286,13 +320,15 @@ are labelled as such.
   Calibration finished and the thresholds were frozen before any evaluation run. Every per-run
   record carries the guard count, first-switch time and violation count.
 - **Measured safety record**, all 200 runs: zero vehicles on a closed swing lane, zero cancelled
-  clearances, earliest switch at t = 1,800 s exactly (the guard boundary), 11 decisions refused by
+  clearances, earliest switch at t = 1,800 s exactly (the guard boundary), 17 decisions refused by
   the guard. These are saved run summaries, not a claim about real roads.
 - **History.** A revision of this file before 24 November described the guard and the violation
   counter as not yet implemented, and a revision before 29 November gave the proposed method's
   thresholds as 0.95 / 1.3 / 2 from a calibration made before the guard existed. Both statements are
-  superseded; the frozen settings behind every reported result are 0.85 / 1.5 / 3 for B3 and
-  0.85 / 1.7 / 3 for the proposed method.
+  superseded. A revision before 30 November gave the frozen settings as 0.85 / 1.5 / 3 for B3 and
+  0.85 / 1.7 / 3 for the proposed method; those came from calibration on the faulty network. The
+  settings behind every result reported here are 0.85 / 1.5 / 2 for B3 and 0.85 / 1.3 / 3 for the
+  proposed method.
 
 ### Changing settings: use a new output folder
 
