@@ -1,54 +1,245 @@
-"""Calibration grid on seeds 101-110 over S2-S5, for B3 and for the proposed method.
-
-    python3 -I calibrate.py B3          run the grid and write the summary
-    python3 -I calibrate.py P  pick     re-pick the winner from runs already on disk
-
-27 candidates: v/c {0.85,0.90,0.95} x ratio {1.3,1.5,1.7} x persistence {2,3,4}.
-Winner: lowest mean delay among candidates that stay within 4 switches per hour.
-The full candidate table is written out so the selection and any tie-break can be checked.
-"""
-import sys, os, json, glob, itertools, numpy as np
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from multiprocessing import Pool
-import run_batch
-
-HERE = os.path.dirname(os.path.abspath(__file__))
-GRID = list(itertools.product([0.85, 0.90, 0.95], [1.3, 1.5, 1.7], [2, 3, 4]))
-SC, SEEDS = ["S2", "S3", "S4", "S5"], range(101, 111)
-
-
-def out(m, c):
-    return f"{HERE}/results/calib/{m}/vc{c[0]}_r{c[1]}_p{c[2]}"
-
-
-def pick(m):
-    best, table = None, []
-    for c in GRID:
-        rs = [json.load(open(f)) for f in glob.glob(out(m, c) + "/*_seed*.json")]
-        if len(rs) < len(SC) * len(SEEDS):
-            continue
-        d = float(np.mean([r["delay_all"] for r in rs]))
-        sw = float(np.mean([r["switches_per_hour"] for r in rs]))
-        row = {"vc": c[0], "ratio": c[1], "persist": c[2], "mean_delay": d,
-               "mean_switches_per_hour": sw, "n_runs": len(rs)}
-        table.append(row)
-        if sw <= 4 and (best is None or d < best["mean_delay"]):
-            best = row
-    ties = [r for r in table if best and abs(r["mean_delay"] - best["mean_delay"]) < 1e-9]
-    json.dump({"method": m, "grid_order": "vc, ratio, persist", "table": table, "winner": best,
-               "tied_with_winner": ties,
-               "tie_break": "first in grid order" if len(ties) > 1 else None},
-              open(f"{HERE}/results/calib_{m}.json", "w"), indent=1)
-    print(json.dumps(best))
-
-
-if __name__ == "__main__":
-    m = sys.argv[1]
-    if len(sys.argv) > 2 and sys.argv[2] == "pick":
-        pick(m); sys.exit()
-    fc = "naive" if m == "B3" else "model"
-    jobs = [(m, sc, sd, out(m, c), c[0], c[1], c[2], fc)
-            for c in GRID for sc in SC for sd in SEEDS]
-    with Pool(max(1, os.cpu_count())) as p:
-        p.map(run_batch.one, jobs, chunksize=4)
-    pick(m)
+[
+ {
+  "model": "CNNLSTM",
+  "val_MAE": 143.01683843135834,
+  "val_SD": 4.611362619832497,
+  "test_MAE_mean": 146.5684051513672,
+  "test_MAE_SD": 4.227219302990667,
+  "MAE": 143.15444946289062,
+  "RMSE": 220.2336883544922,
+  "MAPE": 9.709112167358398,
+  "bias": -15.499349594116211,
+  "peak_MAE": 121.7873764038086,
+  "per_scenario": {
+   "S1": 84.5,
+   "S2": 152.0,
+   "S3": 142.4,
+   "S4": 152.9,
+   "S5": 183.9
+  },
+  "vs_GRU_MAE": -7.165011596679676,
+  "ci95": [
+   -9.885258102416993,
+   -6.651937484741211
+  ],
+  "agreement": 87.95348837209302,
+  "false_trigger": 5.627906976744186,
+  "missed_trigger": 6.465116279069767
+ },
+ {
+  "model": "MLP",
+  "val_MAE": 146.3479596376419,
+  "val_SD": 1.8317860490474467,
+  "test_MAE_mean": 149.22350158691407,
+  "test_MAE_SD": 0.5959742558918105,
+  "MAE": 146.8968963623047,
+  "RMSE": 226.2502899169922,
+  "MAPE": 9.923731803894043,
+  "bias": -18.532590866088867,
+  "peak_MAE": 125.0434799194336,
+  "per_scenario": {
+   "S1": 85.3,
+   "S2": 161.0,
+   "S3": 145.6,
+   "S4": 149.2,
+   "S5": 193.5
+  },
+  "vs_GRU_MAE": -4.5099151611327954,
+  "ci95": [
+   -6.38936767578125,
+   -2.8901878356933604
+  ],
+  "agreement": 87.90697674418605,
+  "false_trigger": 5.767441860465116,
+  "missed_trigger": 6.395348837209303
+ },
+ {
+  "model": "LSTM",
+  "val_MAE": 146.69293642044067,
+  "val_SD": 2.178031659124595,
+  "test_MAE_mean": 149.90765380859375,
+  "test_MAE_SD": 3.4746101160374314,
+  "MAE": 147.26593017578125,
+  "RMSE": 223.9083251953125,
+  "MAPE": 9.976272583007812,
+  "bias": -21.00545310974121,
+  "peak_MAE": 126.23617553710938,
+  "per_scenario": {
+   "S1": 82.5,
+   "S2": 161.6,
+   "S3": 148.1,
+   "S4": 160.6,
+   "S5": 183.4
+  },
+  "vs_GRU_MAE": -3.8257629394531136,
+  "ci95": [
+   -5.306135559082032,
+   -3.0919445037841795
+  ],
+  "agreement": 87.6046511627907,
+  "false_trigger": 5.372093023255814,
+  "missed_trigger": 7.069767441860465
+ },
+ {
+  "model": "BILSTM",
+  "val_MAE": 146.98061227798462,
+  "val_SD": 2.0319406746217146,
+  "test_MAE_mean": 151.4913787841797,
+  "test_MAE_SD": 2.5250853173857375,
+  "MAE": 148.8020782470703,
+  "RMSE": 226.75555419921875,
+  "MAPE": 10.042108535766602,
+  "bias": -20.449796676635742,
+  "peak_MAE": 125.15885925292969,
+  "per_scenario": {
+   "S1": 85.6,
+   "S2": 163.0,
+   "S3": 150.7,
+   "S4": 157.6,
+   "S5": 187.1
+  },
+  "vs_GRU_MAE": -2.242037963867176,
+  "ci95": [
+   -3.67440185546875,
+   -1.5842609405517585
+  ],
+  "agreement": 87.20930232558139,
+  "false_trigger": 5.767441860465116,
+  "missed_trigger": 7.093023255813953
+ },
+ {
+  "model": "GRU",
+  "val_MAE": 149.07530665397644,
+  "val_SD": 0.6965337300093465,
+  "test_MAE_mean": 153.73341674804686,
+  "test_MAE_SD": 2.497528966987127,
+  "MAE": 151.4275360107422,
+  "RMSE": 229.9590301513672,
+  "MAPE": 10.248608589172363,
+  "bias": -15.29836654663086,
+  "peak_MAE": 126.89774322509766,
+  "per_scenario": {
+   "S1": 86.3,
+   "S2": 163.9,
+   "S3": 150.0,
+   "S4": 165.9,
+   "S5": 191.0
+  },
+  "vs_GRU_MAE": 0.0,
+  "ci95": [
+   0.0,
+   0.0
+  ],
+  "agreement": 86.79069767441861,
+  "false_trigger": 5.883720930232558,
+  "missed_trigger": 7.325581395348838
+ },
+ {
+  "model": "gradient boosting",
+  "val_MAE": null,
+  "val_SD": null,
+  "test_MAE_mean": 161.32678536419724,
+  "test_MAE_SD": null,
+  "MAE": 161.32678536419724,
+  "RMSE": 230.6065937488284,
+  "MAPE": 11.211058103075331,
+  "bias": -4.689616650201514,
+  "peak_MAE": 141.35827221749545,
+  "per_scenario": {
+   "S1": 113.9,
+   "S2": 172.2,
+   "S3": 174.2,
+   "S4": 165.7,
+   "S5": 180.6
+  },
+  "vs_GRU_MAE": 7.5933686161503715,
+  "ci95": [
+   7.4173166568900735,
+   12.33472169990626
+  ],
+  "agreement": 86.81395348837209,
+  "false_trigger": 6.1395348837209305,
+  "missed_trigger": 7.069767441860465
+ },
+ {
+  "model": "ridge",
+  "val_MAE": null,
+  "val_SD": null,
+  "test_MAE_mean": 209.76686096191406,
+  "test_MAE_SD": null,
+  "MAE": 209.76686096191406,
+  "RMSE": 270.0383605957031,
+  "MAPE": 14.941751480102539,
+  "bias": -2.991431713104248,
+  "peak_MAE": 192.89718627929688,
+  "per_scenario": {
+   "S1": 149.2,
+   "S2": 203.3,
+   "S3": 221.2,
+   "S4": 211.1,
+   "S5": 264.1
+  },
+  "vs_GRU_MAE": 56.0334442138672,
+  "ci95": [
+   55.18516464233399,
+   61.79751853942871
+  ],
+  "agreement": 85.48837209302326,
+  "false_trigger": 5.023255813953488,
+  "missed_trigger": 9.488372093023257
+ },
+ {
+  "model": "last interval",
+  "val_MAE": null,
+  "val_SD": null,
+  "test_MAE_mean": 272.7864990234375,
+  "test_MAE_SD": null,
+  "MAE": 272.7864990234375,
+  "RMSE": 398.068115234375,
+  "MAPE": 18.491796493530273,
+  "bias": -18.273954391479492,
+  "peak_MAE": 199.64784240722656,
+  "per_scenario": {
+   "S1": 82.7,
+   "S2": 275.8,
+   "S3": 269.6,
+   "S4": 283.1,
+   "S5": 452.7
+  },
+  "vs_GRU_MAE": 119.05308227539064,
+  "ci95": [
+   115.04847526550293,
+   127.75094490051269
+  ],
+  "agreement": 71.32558139534883,
+  "false_trigger": 12.325581395348838,
+  "missed_trigger": 17.325581395348838
+ },
+ {
+  "model": "historical average",
+  "val_MAE": null,
+  "val_SD": null,
+  "test_MAE_mean": 556.4480590820312,
+  "test_MAE_SD": null,
+  "MAE": 556.4480590820312,
+  "RMSE": 633.1316528320312,
+  "MAPE": 42.10261917114258,
+  "bias": -3.786186456680298,
+  "peak_MAE": 627.1387939453125,
+  "per_scenario": {
+   "S1": 271.4,
+   "S2": 517.2,
+   "S3": 811.9,
+   "S4": 557.5,
+   "S5": 624.2
+  },
+  "vs_GRU_MAE": 402.7146423339844,
+  "ci95": [
+   395.64166564941405,
+   415.37445373535155
+  ],
+  "agreement": 32.6046511627907,
+  "false_trigger": 0.0,
+  "missed_trigger": 67.3953488372093
+ }
+]

@@ -1,23 +1,8 @@
-Environment version output, captured 2026-11-24 05:53 UTC
-
-$ uname -sr
-Linux 6.18.44-fc-v819
-
-$ python3 --version
-Python 3.13.18
-
-$ pip list | grep -E 'sumo|traci|torch|numpy|scipy|matplotlib'
-eclipse-sumo               1.28.0
-libsumo                    1.28.0
-matplotlib                 3.11.2
-numpy                      2.5.3
-scipy                      1.18.1
-sumolib                    1.28.0
-torch                      2.15.0
-traci                      1.28.0
-
-$ python3 -c 'import libsumo; print(libsumo.libsumo.getVersion())'
-(22, 'SUMO 1.28.0')
-
-$ sumo --version | head -2
-Eclipse SUMO sumo 1.28.0
+__pycache__/
+*.pyc
+.venv/
+# raw SUMO trip output is large and regenerable; the per-run JSON keeps the derived metrics
+*.tripinfo.xml
+*.tripinfo.xml.gz
+results/*/demand_cache/
+demand/

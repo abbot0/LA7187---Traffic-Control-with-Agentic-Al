@@ -1,54 +1,31 @@
-"""LSTM / GRU forecaster: last 30 one-minute entry counts per direction -> next-15-min totals."""
-import numpy as np, torch, torch.nn as nn
+"""Quick table of mean +/- SD per scenario x method, plus a CSV of every run."""
+import glob, json, sys, csv, numpy as np
 
-LOOK, HOR = 30, 15
-SCALE = 40.0   # counts per minute are roughly 10-45, so this keeps inputs near unit scale
-
-
-class Net(nn.Module):
-    def __init__(self, kind="gru", units=64, drop=0.1):
-        super().__init__()
-        rnn = nn.LSTM if kind == "lstm" else nn.GRU
-        self.rnn = rnn(2, units, 1, batch_first=True)
-        self.drop = nn.Dropout(drop)
-        self.out = nn.Linear(units, 2)
-
-    def forward(self, x):
-        h, _ = self.rnn(x)
-        return self.out(self.drop(h[:, -1]))     # next-15-min totals / (SCALE*HOR)
-
-
-def windows(cA, cB):
-    """One window per minute. A window needs a full 30-minute input AND a full 15-minute target,
-    so no zero-padded input window and no partial end-of-run window is ever scored."""
-    a, b = np.asarray(cA, float), np.asarray(cB, float)
-    X, y = [], []
-    for m in range(LOOK, len(a) - HOR + 1):
-        X.append(np.stack([a[m - LOOK:m], b[m - LOOK:m]], 1) / SCALE)
-        y.append([a[m:m + HOR].sum(), b[m:m + HOR].sum()])
-    return np.array(X, np.float32), np.array(y, np.float32) / (SCALE * HOR)
-
-
-class Predictor:
-    def __init__(self, net):
-        self.net = net.eval()
-
-    def predict(self, cA, cB):
-        x = torch.tensor(np.stack([cA[-LOOK:], cB[-LOOK:]], 1)[None] / SCALE, dtype=torch.float32)
-        with torch.no_grad():
-            o = self.net(x)[0].numpy() * SCALE * HOR
-        return max(float(o[0]), 0.0), max(float(o[1]), 0.0)
-
-
-_cache = {}
-
-
-def load_model(path):
-    if path in _cache:
-        return _cache[path]
-    ck = torch.load(path, map_location="cpu")
-    net = Net(ck["kind"])
-    net.load_state_dict(ck["state"])
-    torch.set_num_threads(1)
-    _cache[path] = Predictor(net)
-    return _cache[path]
+d = sys.argv[1] if len(sys.argv) > 1 else "results/eval"
+rows = [json.load(open(f)) for f in sorted(glob.glob(f"{d}/*_seed*.json"))]
+keys = ["delay_all", "delay_corridor", "delay_A", "delay_B", "delay_side", "travel_time_all",
+        "throughput", "queue_mean_heavy", "queue_max_A", "queue_max_B", "congestion_s_any",
+        "switches_per_hour", "unnecessary_switches", "aborted", "swing_lane_violations",
+        "guard_blocked_decisions", "first_switch_time_s", "n_unfinished"]
+with open(f"{d}/all_runs.csv", "w", newline="") as f:
+    w = csv.writer(f)
+    w.writerow(["scenario", "method", "seed"] + keys)
+    for r in rows:
+        w.writerow([r["scenario"], r["method"], r["seed"]] + [r.get(k) for k in keys])
+out = {}
+for sc in sorted({r["scenario"] for r in rows}):
+    for m in ["B1", "B2", "B3", "P"]:
+        rs = [r for r in rows if r["scenario"] == sc and r["method"] == m]
+        if not rs:
+            continue
+        out[f"{sc}_{m}"] = {"n": len(rs), **{
+            k: (float(np.mean([r[k] for r in rs])),
+                float(np.std([r[k] for r in rs], ddof=1)) if len(rs) > 1 else 0.0)
+            for k in keys if rs[0].get(k) is not None}}
+json.dump(out, open(f"{d}/summary.json", "w"), indent=1)
+print(f"{'':9}{'n':>3}{'delay':>14}{'queue':>14}{'thru':>14}{'sw/h':>7}{'unn':>6}{'viol':>6}")
+for k, v in out.items():
+    f = lambda x: f"{v[x][0]:.1f}±{v[x][1]:.1f}" if x in v else "-"
+    print(f"{k:9}{v['n']:>3}{f('delay_all'):>14}{f('queue_mean_heavy'):>14}"
+          f"{f('throughput'):>14}{f('switches_per_hour'):>7}{f('unnecessary_switches'):>6}"
+          f"{f('swing_lane_violations'):>6}")
