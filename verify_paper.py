@@ -1,13 +1,14 @@
 """Check every quantitative claim in the rewritten paper against results/eval_fixed."""
-import glob, json, re, numpy as np
+import glob, json, os, re, sys, numpy as np
+HERE = os.path.dirname(os.path.abspath(__file__))
 from scipy import stats
-R=[json.load(open(f)) for f in sorted(glob.glob('/home/claude/sumo_study/results/eval_fixed/*_seed*.json'))]
+R=[json.load(open(f)) for f in sorted(glob.glob(os.path.join(HERE,'results','eval_fixed','*_seed*.json')))]
 def g(sc,m,k): return {r['seed']:r[k] for r in R if r['scenario']==sc and r['method']==m and r.get(k) is not None}
 def pair(sc,a,b,k):
     x,y=g(sc,a,k),g(sc,b,k); s=sorted(set(x)&set(y))
     X=np.array([x[i] for i in s],float);Y=np.array([y[i] for i in s],float)
     return (X.mean()-Y.mean())/Y.mean()*100, stats.ttest_rel(X,Y).pvalue
-tex=open('/mnt/user-data/outputs/LA7187_paper_IEEE.tex').read()
+tex=open(sys.argv[1] if len(sys.argv)>1 else os.path.join(HERE,'LA7187_paper_IEEE.tex')).read()
 fails=[]
 def chk(label, claimed, actual, tol):
     ok=abs(claimed-actual)<=tol

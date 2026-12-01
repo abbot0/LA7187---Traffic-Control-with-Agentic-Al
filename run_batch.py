@@ -15,27 +15,58 @@ def seeds(s):
     return list(range(int(a), int(b or a) + 1))
 
 
+REQUIRED = ("scenario", "method", "seed", "delay_all", "throughput", "queue_mean_heavy",
+            "n_unfinished", "travel_time_all", "congestion_s_any")
+
+
+def inspect(dest, m, vc, ra, pe):
+    """Classify an existing result file: 'ok', 'incomplete', or a refusal message.
+
+    A file on disk is only safe to skip if it parses, carries every metric the analysis
+    reads, and -- for the lane methods -- was produced under the thresholds now requested.
+    Anything else is reported rather than silently reused."""
+    import json
+    try:
+        with open(dest) as f:
+            r = json.load(f)
+    except Exception as e:
+        return "incomplete", f"unreadable ({type(e).__name__})"
+    if not isinstance(r, dict):
+        return "incomplete", "not a JSON object"
+    missing = [k for k in REQUIRED if k not in r]
+    if missing:
+        return "incomplete", "missing " + ", ".join(missing)
+    if r.get("scenario") is None or r.get("method") != m:
+        return "incomplete", f"method on disk is {r.get('method')!r}, expected {m!r}"
+    if m in ("B3", "P"):
+        if "lane_utilisation_AB" not in r:
+            return "incomplete", "missing lane_utilisation_AB"
+        p = r.get("params")
+        if not isinstance(p, dict):
+            return "refuse", "no params recorded, so its thresholds cannot be verified"
+        got = (p.get("vc"), p.get("ratio"), p.get("persist"))
+        if None in got:
+            return "refuse", f"params incomplete on disk: {p!r}"
+        if got != (vc, ra, pe):
+            return "refuse", (f"settings differ\n  on disk:   vc={got[0]} ratio={got[1]} persist={got[2]}"
+                              f"\n  requested: vc={vc} ratio={ra} persist={pe}")
+    return "ok", ""
+
+
 def one(args):
     m, sc, sd, out, vc, ra, pe, fc = args
     dest = os.path.join(out, f"{sc}_{m}_seed{sd}.json")
     if os.path.exists(dest):
-        # Skipping completed work is what makes an interrupted batch restartable. But skipping a
-        # file produced under DIFFERENT thresholds would silently mix settings in one folder, so
-        # check before skipping and refuse on a mismatch.
-        if m in ("B3", "P"):
-            import json
-            try:
-                p = json.load(open(dest)).get("params") or {}
-            except Exception:
-                p = {}
-            got = (p.get("vc"), p.get("ratio"), p.get("persist"))
-            if None not in got and got != (vc, ra, pe):
-                raise SystemExit(
-                    f"REFUSING TO SKIP {dest}\n"
-                    f"  on disk:   vc={got[0]} ratio={got[1]} persist={got[2]}\n"
-                    f"  requested: vc={vc} ratio={ra} persist={pe}\n"
-                    f"  Settings changed. Write to a new output folder instead of mixing run sets.")
-        return
+        # Skipping completed work is what makes an interrupted batch restartable. But a
+        # truncated or mismatched file must never be skipped silently, so validate first.
+        verdict, why = inspect(dest, m, vc, ra, pe)
+        if verdict == "ok":
+            return
+        if verdict == "refuse":
+            raise SystemExit(f"REFUSING TO SKIP {dest}\n  {why}\n"
+                             "  Write to a new output folder instead of mixing run sets.")
+        print(f"RE-RUNNING {dest}: {why}", flush=True)
+        os.remove(dest)
     import run_sim
     ns = argparse.Namespace(scenario=sc, method=m, seed=sd, out=out, vc=vc, ratio=ra, persist=pe,
                             forecaster=fc,

@@ -382,8 +382,16 @@ def run(a):
         res["events"] = ctrl.events
         res["decisions"] = ctrl.decisions
     res["entry_counts_per_min"] = {"A": cA[:131], "B": cB[:131]}
-    with open(os.path.join(a.out, tag + ".json"), "w") as f:
+    # Atomic write: a run killed mid-write must not leave a truncated JSON that a later
+    # batch would mistake for a completed result. Write to a temp file in the same
+    # directory, flush to disk, then rename -- rename is atomic within a filesystem.
+    final = os.path.join(a.out, tag + ".json")
+    tmp = final + ".partial"
+    with open(tmp, "w") as f:
         json.dump(res, f)
+        f.flush()
+        os.fsync(f.fileno())
+    os.replace(tmp, final)
     with open(trip, "rb") as fi, gzip.open(trip + ".gz", "wb") as fo:
         shutil.copyfileobj(fi, fo)
     os.remove(trip)

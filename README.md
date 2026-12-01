@@ -146,43 +146,65 @@ SUMO is installed from PyPI, so no separate SUMO_HOME setup is needed.
 
 ## How to run
 
-Full sequence, in order. `run_all.sh` performs all of it.
+Full sequence, in order. **`./rerun.sh` performs all of it on the corrected network and is the command
+to use.** `run_all.sh` is kept only because it reproduces the original, invalidated run set; do not use it
+for new work.
 
 ```sh
-# 0. Safety rules (runs without SUMO)
-python3 -I test_guard.py
+# 0. Dependencies
+pip install -r requirements.txt
 
-# 1. Network and signal programs (B1 static, B2 actuated)
+# 1. Safety rules and batch-skip logic (both run without SUMO)
+python3 -I test_guard.py
+python3 -I test_skip.py
+
+# 2. Network and signal programs (B1 static, B2 actuated)
 python3 build_network.py
 
-# 2. Simulated history for the forecaster (B2, static lanes, seeds 201-245)
+# 3. Simulated history for the forecaster (B2, static lanes, seeds 201-245)
 python3 -I run_batch.py B2 S1,S2,S3,S4,S5 201-245 results/train
 
-# 3. Train LSTM and GRU, select by validation MAE -> models/forecaster.pt
+# 4. Train LSTM and GRU, select by validation MAE -> models/forecaster.pt
 python3 -I train_forecast.py
 
-# 4. Calibration grids, seeds 101-110, S2-S5
-python3 -I calibrate.py B3
-python3 -I calibrate.py P
+# 5. Calibration grids on the corrected network, seeds 101-110, S2-S5
+python3 -I calibrate2.py B3      # -> results/calib_fixed_B3.json
+python3 -I calibrate2.py P       # -> results/calib_fixed_P.json
 
-# 5. Evaluation runs on seeds 1-10 with the frozen settings
-python3 -I run_batch.py B1,B2 S1,S2,S3,S4,S5 1-10 results/eval
-python3 -I run_batch.py B3    S1,S2,S3,S4,S5 1-10 results/eval 0.85 1.5 3 naive
-python3 -I run_batch.py P     S1,S2,S3,S4,S5 1-10 results/eval 0.85 1.7 3 model
+# 6. Evaluation runs on seeds 1-10 with the frozen winners
+python3 -I run_batch.py B1,B2 S1,S2,S3,S4,S5 1-10 results/eval_fixed
+python3 -I run_batch.py B3    S1,S2,S3,S4,S5 1-10 results/eval_fixed 0.85 1.5 2 naive
+python3 -I run_batch.py P     S1,S2,S3,S4,S5 1-10 results/eval_fixed 0.85 1.3 3 model
 
-# 6. Tables, confidence intervals and paired tests
-python3 -I analyze.py
+# 7. Tables, confidence intervals and paired tests
+python3 -I aggregate.py results/eval_fixed
+python3 -I analyze_fixed.py      # -> results/final_summary_fixed.json, final_means_fixed.csv
+
+# 8. Figures, forecaster benchmark, and a check of every number quoted in the paper
+python3 -I make_figures_fixed.py
+python3 -I model_bakeoff3.py
+python3 -I verify_paper.py
 ```
+
+`rerun.sh` reads the frozen winners out of the calibration JSON rather than hard-coding them, so steps 5
+and 6 cannot drift apart.
 
 Single run, for inspection or debugging:
 
 ```sh
-python3 -I run_sim.py --scenario S2 --method P --seed 1 --vc 0.85 --ratio 1.7 --persist 3 --out results/test
+python3 -I run_sim.py --scenario S2 --method P --seed 1 --vc 0.85 --ratio 1.3 --persist 3 --out results/test
 ```
 
-Runs are skipped if their output JSON already exists, so an interrupted batch can be restarted with the
-same command. Batches use all but one core. A single run takes a few seconds; the two calibration grids
-are 1,080 runs each and dominate the total time.
+**Restartability.** A run whose output JSON already exists is skipped, so an interrupted batch restarts with
+the same command. Before skipping, the runner validates the file: it must parse, carry every metric the
+analysis reads, and — for B3 and the proposed method — record the thresholds now being requested. A
+truncated or incomplete file is reported and re-run; a file written under different thresholds, or a lane
+run with no thresholds recorded, aborts the batch rather than mixing run sets in one folder. Results are
+written atomically, so a run killed mid-write leaves no partial file behind. `test_skip.py` covers all of
+this and needs no SUMO.
+
+Batches use all but one core. A single run takes a few seconds; the two calibration grids are 1,080 runs
+each and dominate the total time.
 
 ## Repository layout
 
@@ -199,9 +221,13 @@ are 1,080 runs each and dominate the total time.
 | `models/forecaster.pt` | Selected forecaster weights |
 | `test_guard.py` | Unit test for the 30-minute guard; needs no SUMO |
 | `smoke_test/` | Standalone swing-lane safety test |
-| `model_bakeoff2.py` | Supplementary benchmark of 9 forecasters, incl. lane-decision accuracy |
+| `model_bakeoff3.py` | Supplementary benchmark of 9 forecasters under the corrected thresholds |
+| `calibrate2.py`, `rerun.sh` | Calibration and full reproduction on the corrected network |
+| `analyze_fixed.py`, `make_figures_fixed.py` | Tables and figures from `results/eval_fixed` |
+| `verify_paper.py` | Re-checks every number quoted in the paper against the run records |
+| `test_skip.py` | Unit tests for batch-skip validation; needs no SUMO |
 | `diagnostics/` | Post-hoc validity checks: lane utilisation, lane-change model sweep, capacity sweep |
-| `requirements.txt`, `run_all.sh` | Pinned versions and one-command reproduction |
+| `requirements.txt` | Pinned dependency versions |
 
 ## Where evidence is stored
 
@@ -212,13 +238,16 @@ clearance, the count of cancelled switches, and all metrics.
 | Path | Contents |
 |---|---|
 | `results/train/` | Forecaster history runs (seeds 201–245) |
-| `results/calib/<method>/<setting>/` | Calibration runs, one folder per grid candidate |
-| `results/calib_B3.json`, `results/calib_P.json` | Full candidate tables and the selected winner |
+| `results/calib_fixed/` | Calibration runs on the corrected network, one folder per grid candidate |
+| `results/calib_fixed_B3.json`, `results/calib_fixed_P.json` | Full candidate tables and the selected winners |
 | `results/forecast_results.json` | LSTM and GRU validation and test errors, baselines, selected model |
-| `results/eval/` | Evaluation runs, seeds 1–10, all four methods |
-| `results/eval/all_runs.csv` | One row per run |
-| `results/final_means.csv` | Mean and 95% CI half-width per scenario, method and metric |
-| `results/final_summary.json` | Means plus paired comparisons with percentage change and p-values |
+| `results/model_bakeoff3.json` | Nine-forecaster benchmark under the corrected thresholds |
+| `results/eval_fixed/` | **Evaluation runs behind every reported result**, seeds 1–10, all four methods |
+| `results/eval/` | The original, invalidated run set, preserved unchanged for comparison |
+| `results/comparison/corrected_vs_original.txt` | The two run sets side by side |
+| `results/final_means_fixed.csv` | Mean and 95% CI half-width per scenario, method and metric |
+| `results/final_summary_fixed.json` | Means plus paired comparisons with percentage change and p-values |
+| `figures_fixed/` | Figures regenerated from the corrected set |
 
 Raw SUMO `tripinfo` output is compressed next to each run but is **not** committed, because of its size.
 The derived metrics and the full switch logs are in the per-run JSON, which is committed.

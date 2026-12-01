@@ -27,6 +27,13 @@ class _FakeLane:
     def getLastStepVehicleIDs(lane):
         return []
 
+    @staticmethod
+    def getLinks(lane):
+        # The controller resolves each directional lane's junction-internal continuation
+        # through this call and applies the same permission to it. The stub reports no
+        # internal lanes, which is the correct no-op for a guard test with no network.
+        return []
+
 
 _stub = types.ModuleType("libsumo")
 _stub.lane = _FakeLane

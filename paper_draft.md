@@ -21,7 +21,7 @@ opposite direction holds spare capacity. Reversible lanes can move that capacity
 requires clearing the lane, so a policy that reacts to present conditions delivers the lane after the
 imbalance has formed. We evaluate whether driving a reversible median lane from a 15-minute
 directional demand forecast improves on reactive allocation and on adaptive signals alone. A GRU
-forecaster, selected over an LSTM by a pre-registered validation rule, feeds a lane policy with
+forecaster, selected over an LSTM by a validation rule fixed before training, feeds a lane policy with
 explicit persistence, hysteresis, hold and switching-cap rules and a clearance sequence that aborts
 if the lane does not empty. The policy is compared against fixed-time signals, actuated signals, and
 an otherwise identical reactive policy driven by measured flow, across five demand scenarios and ten
@@ -93,8 +93,7 @@ scenarios and ten shared random seeds, with thresholds calibrated on disjoint se
 evaluation, and with paired per-seed statistics; and (3) a worked account of a network-construction fault that silently removed the treatment from an
 entire 200-run experiment while leaving every outcome measure correct, together with the check that
 caught it. On the corrected network the lane policy improves substantially on our configured
-actuated baseline, while anticipation adds little over reaction except where demand reverses mid-
-run; we report both the size of the first effect and the narrowness of the second, because the
+actuated baseline, while anticipation adds little over reaction except where demand reverses mid-run; we report both the size of the first effect and the narrowness of the second, because the
 conditions under which forecasting does not pay are as useful to practitioners as the conditions
 under which it does.
 
@@ -121,6 +120,22 @@ within a cooperative vehicle–infrastructure environment, reporting a 27.4% red
 collaborative control of reversible lanes at intersections, and Xie et al. (2023) couple reversible
 lane clearance explicitly with signal coordination, which is among the closest work to ours in
 treating clearance as a first-class part of the control problem rather than an implementation detail.
+
+Closest to our own question, however, is Liu et al. (2022), whose PEARL scheme pairs an attribute-
+augmented bidirectional LSTM with a bi-level optimisation that maximises section throughput above
+and minimises travel cost below, evaluated in VISSIM on 16.8 km of the tolled Guangfo Expressway.
+The pairing of prediction with reversible-lane assignment is therefore not new, and we do not claim
+it. PEARL also carries a reactive comparator: the same bi-level optimisation driven by current
+rather than predicted demand. Prediction raises total throughput by 4.47% against no control where
+the reactive optimiser reaches 2.97%, and turns a 17.5 s increase in mean travel time into an 11.6 s
+reduction. The increment from anticipation is real and modest, which is the same shape of result we
+report, in a very different setting. Three things separate that setting from ours. PEARL operates
+between toll gates with no signal control, so the question of how much of a gain belongs to the lane
+and how much to the signal plan does not arise; its optimisation explicitly excludes lane-change
+effects and assumes homogeneous lanes, where we model lane changing microscopically and measure what
+the reassigned lane discharges; and it fixes clearance at 15 minutes and revises the plan three
+times a day, where we decide every 60 seconds under a switching cap with an abortable clearance and
+report switching stability as an outcome.
 
 Learning-based approaches have begun to appear. Dong et al. (2024) apply deep Q-learning to signal
 transitions on urban arterial tidal lanes, aiming for fast and smooth transitions. Pérez-Méndez et
@@ -160,7 +175,7 @@ and the corridor carries only two directional streams, so we judged a graph repr
 unnecessary rather than impossible. Section 4.4 supports that judgement empirically: a plain MLP
 matches the recurrent models, which indicates little exploitable structure beyond the recent history
 of each channel. We therefore use a single-layer recurrent model and treat the choice between LSTM
-and GRU as a pre-registered selection rule rather than a tuning opportunity. The forecasting literature is
+and GRU as a selection rule fixed before training rather than a tuning opportunity. The forecasting literature is
 relevant to us less for architecture than for a methodological point: forecast accuracy is almost
 always evaluated in isolation, against error metrics, and rarely against the downstream control
 decision it is meant to inform. One of our findings is that the two can diverge sharply.
@@ -300,7 +315,7 @@ The forecaster consumes the last 30 one-minute entry counts for each direction a
 count per direction over the following 15 minutes, converted to veh/h for use in the pressure
 calculation. Forecasts refresh every 60 s.
 
-Model selection is pre-registered rather than tuned. An LSTM and a GRU of identical size — one layer,
+The model selection rule was specified before testing rather than tuned. An LSTM and a GRU of identical size — one layer,
 64 units, dropout 0.1, Adam at 1e-3, batch size 64, up to 100 epochs with early stopping at patience
 10 — are each trained over three seeds, and the architecture with the lower mean validation MAE is
 selected; if the two fall within 1% of each other the GRU is selected. No other selection is
@@ -538,7 +553,7 @@ does not contain the mechanism under study. Nothing in the delay, queue, switchi
 instrumentation of the first run set was wrong; every number in it was correctly measured, and the
 statistics over it were sound. What was missing was a single check that the treatment had been
 delivered at all. We would now treat a measure of treatment delivery as a mandatory element of a
-simulation protocol of this kind, pre-registered alongside the outcome measures and reported with
+simulation protocol of this kind, specified before testing alongside the outcome measures and reported with
 them.
 
 Two bounds on the corrected result remain. Corridor throughput tops out near 3,300 veh/h because
@@ -649,7 +664,7 @@ a two-minute clearance set against a fifty-minute peak leaves little for anticip
 
 We also report an entire 200-run experiment invalidated by a junction-internal lane permission that
 no outcome measure could have detected, and recovered only by measuring whether the lane carried any
-traffic. We would pre-register that measurement in any protocol of this kind.
+traffic. We would specify that measurement in the protocol, before testing, in any study of this kind.
 
 ## Reproducibility
 
