@@ -26,8 +26,7 @@ driver-behaviour studies, pedestrians and cyclists, accidents.
 set in `results/eval_fixed/`, with every scenario included whether or not the proposed method wins, and
 `verify_paper.py` re-checks each number against the saved run records. An earlier revision of this file
 said no figure here was a demonstrated improvement; that was written while the results were invalid, and
-it is superseded. Measured outcomes live in `results/` and are reported in the
-project's result-analysis record, with every scenario included, whether or not the proposed method wins.
+it is superseded.
 
 ## Team
 
@@ -284,15 +283,21 @@ Per-run records are written as JSON, one file per scenario, method and seed. Eac
 settings, its seed, the demand metadata, the full lane-switch log with the time and duration of every
 clearance, the count of cancelled switches, and all metrics.
 
+**What is in this repository, and what is not.** The per-run JSON records come to about 2.7 GB, so they
+are not committed. The repository carries the summary tables, the calibration winners, the forecaster,
+the network and all code; the full per-run records are in the shared evidence folder linked in the
+project record, under the same folder names. Rows below marked *(evidence folder)* are not in the
+repository.
+
 | Path | Contents |
 |---|---|
-| `results/train/` | Forecaster history runs (seeds 201–245) |
-| `results/calib_fixed/` | Calibration runs on the corrected network, one folder per grid candidate |
+| `results/train/` *(evidence folder)* | Forecaster history runs (seeds 201–245) |
+| `results/calib_fixed/` *(evidence folder)* | Calibration runs on the corrected network, one folder per grid candidate |
 | `results/calib_fixed_B3.json`, `results/calib_fixed_P.json` | Full candidate tables and the selected winners |
 | `results/forecast_results.json` | LSTM and GRU validation and test errors, baselines, selected model |
 | `results/model_bakeoff3.json` | Nine-forecaster benchmark under the corrected thresholds |
-| `results/eval_fixed/` | **Evaluation runs behind every reported result**, seeds 1–10, all four methods |
-| `results/eval/` | The original, invalidated run set, preserved unchanged for comparison |
+| `results/eval_fixed/` *(evidence folder)* | **Per-run records behind every reported result**, seeds 1–10, all four methods |
+| `results/eval/` *(evidence folder)* | The original, invalidated run set, preserved unchanged for comparison |
 | `results/comparison/corrected_vs_original.txt` | The two run sets side by side |
 | `results/final_means_fixed.csv` | Mean and 95% CI half-width per scenario, method and metric |
 | `results/final_summary_fixed.json` | Means plus paired comparisons with percentage change and p-values |
@@ -301,8 +306,9 @@ clearance, the count of cancelled switches, and all metrics.
 Raw SUMO `tripinfo` output is compressed next to each run but is **not** committed, because of its size.
 The derived metrics and the full switch logs are in the per-run JSON, which is committed.
 
-The shared methodology evidence folder for the course portal is linked in the project record. Its contents
-mirror this repository, plus the smoke test.
+The shared methodology evidence folder for the course portal is linked in the project record. It holds
+everything in this repository plus the per-run records listed above, so the two together are the complete
+evidence set.
 
 ## Metrics
 
