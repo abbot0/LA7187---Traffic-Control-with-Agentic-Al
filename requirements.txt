@@ -1,8 +1,0 @@
-# Versions recorded from the environment that produced the runs (Python 3.13, Linux x86-64)
-eclipse-sumo==1.28.0
-libsumo==1.28.0
-traci==1.28.0
-sumolib==1.28.0
-torch==2.15.0
-numpy==2.5.3
-scipy==1.18.1

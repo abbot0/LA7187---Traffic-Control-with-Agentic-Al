@@ -1,8 +1,0 @@
-__pycache__/
-*.pyc
-.venv/
-# raw SUMO trip output is large and regenerable; the per-run JSON keeps the derived metrics
-*.tripinfo.xml
-*.tripinfo.xml.gz
-results/*/demand_cache/
-demand/

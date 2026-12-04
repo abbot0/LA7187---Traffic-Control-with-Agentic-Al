@@ -1,8 +1,0 @@
-<routes>
- <vType id="car" vClass="passenger"/>
- <route id="rA" edges="inA AB outA"/><route id="rB" edges="inB BA outB"/>
- <flow id="fA1" type="car" route="rA" begin="0" end="450" vehsPerHour="1000" departLane="best" departSpeed="max"/>
- <flow id="fB1" type="car" route="rB" begin="0" end="450" vehsPerHour="2300" departLane="best" departSpeed="max"/>
- <flow id="fA2" type="car" route="rA" begin="450" end="900" vehsPerHour="2300" departLane="best" departSpeed="max"/>
- <flow id="fB2" type="car" route="rB" begin="450" end="900" vehsPerHour="1000" departLane="best" departSpeed="max"/>
-</routes>
