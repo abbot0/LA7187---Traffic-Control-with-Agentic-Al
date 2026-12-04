@@ -22,8 +22,11 @@ lane-permission change in SUMO, standing in for bollard or road-stud actuation. 
 no deployment is claimed. Out of scope: city-wide networks, physical deployment, legal approval,
 driver-behaviour studies, pedestrians and cyclists, accidents.
 
-**Nothing in this repository should be read as a demonstrated improvement.** The performance figures in
-the methodology are evaluation targets. Measured outcomes live in `results/` and are reported in the
+**Figures here are measured outcomes, not targets.** Everything reported comes from the corrected run
+set in `results/eval_fixed/`, with every scenario included whether or not the proposed method wins, and
+`verify_paper.py` re-checks each number against the saved run records. An earlier revision of this file
+said no figure here was a demonstrated improvement; that was written while the results were invalid, and
+it is superseded. Measured outcomes live in `results/` and are reported in the
 project's result-analysis record, with every scenario included, whether or not the proposed method wins.
 
 ## Team
@@ -75,8 +78,11 @@ Seed sets do not overlap: evaluation 1–10, calibration 101–110, forecaster h
 | `P`  | Actuated signals + forecast-driven lane policy (the proposed method) |
 
 B3 and the proposed method share the same trigger and revert rules, the same 10-minute hold, the same cap
-of 4 switches per hour and the same clearance sequence. They differ only in whether the lane decision uses
-a measured flow or a forecast.
+of 4 switches per hour and the same clearance sequence. They differ in whether the lane decision uses a
+measured flow or a forecast **and** in their calibrated thresholds, because each policy is calibrated
+separately on the same grid: B3 runs ratio 1.5 with persistence 2, the proposed method ratio 1.3 with
+persistence 3. The contrast between them therefore separates anticipation from reallocation, but it does
+not isolate the forecast input by itself.
 
 **Clearance sequence.** Close the lane entry and show a 20 s warning; wait until the lane is observed empty
 and about 72 s of free-flow traversal has passed; allow a 5 s buffer; open the lane in the new direction.
@@ -112,18 +118,22 @@ seeds 101–110 over S2–S5: v/c trigger {0.85, 0.90, 0.95} x ratio {1.3, 1.5, 
 The winner is the candidate with the lowest mean delay that stays within 4 switches per hour, and it is
 frozen before any evaluation run.
 
-Settings frozen from that grid (full candidate tables in `results/calib_B3.json` and `results/calib_P.json`):
+Settings frozen on the corrected network (full candidate tables in `results/calib_fixed_B3.json` and
+`results/calib_fixed_P.json`):
 
 | Method | v/c trigger | Ratio | Persistence |
 |---|---|---|---|
-| B3 | 0.85 | 1.5 | 3 |
-| Proposed | 0.85 | 1.7 | 3 |
+| B3 | 0.85 | 1.5 | 2 |
+| Proposed | 0.85 | 1.3 | 3 |
 
-No candidate tied with either winner in the run set that produced these results, so no tie-break was
-applied. Both winners sit inside the 4-switches-per-hour cap, at 1.13 per hour for B3 and 1.34 for the
-proposed method. An earlier calibration, made before the 30-minute guard existed, gave the proposed
-method 0.95 / 1.3 / 2 and did contain ties; those values are superseded and appear nowhere in the
-reported runs.
+The two differ in ratio and persistence as well as in input. That is a deliberate consequence of
+calibrating each policy on its own terms, since the threshold a forecast calls for need not be the one a
+measurement calls for, and it is why the B3 contrast does not isolate the forecast input by itself.
+
+Both winners sit inside the 4-switches-per-hour cap. Superseded calibrations, kept here as history: a
+grid run before the 30-minute guard existed gave the proposed method 0.95 / 1.3 / 2; a grid run on the
+faulty network gave 0.85 / 1.5 / 3 for B3 and 0.85 / 1.7 / 3 for the proposed method, with tables in
+`results/calib_B3.json` and `results/calib_P.json`. Neither set appears in any reported result.
 
 The values 0.90 / 1.5 / 3 that appear in earlier methodology drafts were pre-calibration defaults and are
 examples only.
@@ -259,7 +269,7 @@ each and dominate the total time.
 | `network/` | Generated network and signal program files |
 | `models/forecaster.pt` | Selected forecaster weights |
 | `test_guard.py` | Unit test for the 30-minute guard; needs no SUMO |
-| `smoke_test/` | Standalone swing-lane safety test |
+| `evidence/clean_install.log` | Transcript of install and one run in an empty directory |
 | `model_bakeoff3.py` | Supplementary benchmark of 9 forecasters under the corrected thresholds |
 | `calibrate2.py`, `rerun.sh` | Calibration and full reproduction on the corrected network |
 | `analyze_fixed.py`, `make_figures_fixed.py` | Tables and figures from `results/eval_fixed` |
@@ -374,13 +384,16 @@ Mean delay per vehicle, seconds, 10 seeds per cell:
 Proposed vs B2: -30.2% S2, -33.0% S3, -51.0% S4, -25.8% S5, all p < 0.001 paired t and p = 0.002
 Wilcoxon; S1 -0.3%, not significant.
 
-Proposed vs B3, which isolates forecasting: S5 -5.7% (p_t < 0.001, p_w = 0.002); S2 -1.2%
-(p_t = 0.008) which is 0.2 s per vehicle; S1, S3, S4 not significant. In S1 the proposed method makes
-0.4 unnecessary switches per run and B3 makes none.
+Proposed vs B3, which separates anticipation from reallocation but, being separately calibrated, does
+not isolate the forecast input alone: S5 -5.7% (p_t < 0.001, p_w = 0.002); S2 -1.2%
+(p_t = 0.008, p_w = 0.010) which is 0.2 s per vehicle; S1, S3, S4 not significant on either test. Under
+balanced demand the two policies reach the same delay by different behaviour: B3 never switches in S1,
+while the proposed method switches 11 times across its ten S1 runs, in four of them, and all four are
+unnecessary by the 20-minute rule.
 
 ## Status and known gaps
 
-Current as of 30 November 2026. Earlier statements in this file about pending work are history and
+Current as of 4 December 2026. Earlier statements in this file about pending work are history and
 are labelled as such.
 
 - **Complete.** Both calibration grids and the full 200-run evaluation set were executed with the
@@ -404,9 +417,12 @@ are labelled as such.
 cheap to restart. The hazard is that re-running with different thresholds into the same folder would
 silently keep the old results. Two protections are in place. The runner now compares the thresholds
 recorded inside an existing file against the ones requested and refuses to skip on a mismatch,
-reporting the conflict instead. And `run_all.sh` reads the frozen winners from
-`results/calib_B3.json` and `results/calib_P.json` rather than carrying hard-coded numbers that can
-drift away from the calibration. When you deliberately change settings, write to a new folder, for
+reporting the conflict instead; a result that records no threshold at all is refused rather than
+skipped. The runner also compares the forecaster checkpoint and the network against the SHA-256 hashes
+stored in each result, and refuses a folder whose runs came from a different model or a different
+network. And `rerun.sh` reads the frozen winners from `results/calib_fixed_B3.json` and
+`results/calib_fixed_P.json` rather than carrying hard-coded numbers that can drift from the
+calibration. When you deliberately change settings, write to a new folder, for
 example `results/eval_vc090`, and keep the old one.
 
 ### Known limits of the study
