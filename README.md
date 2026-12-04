@@ -179,8 +179,9 @@ produced the published results that run gives delay 23.3845 s, throughput 7675 a
 the same three numbers on a new machine mean the toolchain is correct. A transcript of this
 sequence executed in an empty directory is in `evidence/clean_install.log`.
 
-Disk: a full reproduction writes roughly 200 MB of per-run records. Time: a single run is a few
-seconds, the full sequence is dominated by the two 1,080-run calibration grids.
+Disk: a full reproduction writes about 5 GB, of which the two calibration grids are 2.3 GB and the
+forecaster history 234 MB; the 200 evaluation runs themselves are 92 MB. Time: a single run is a few
+seconds, and the calibration grids dominate the total.
 
 ## How to run
 
@@ -303,8 +304,9 @@ repository.
 | `results/final_summary_fixed.json` | Means plus paired comparisons with percentage change and p-values |
 | `figures_fixed/` | Figures regenerated from the corrected set |
 
-Raw SUMO `tripinfo` output is compressed next to each run but is **not** committed, because of its size.
-The derived metrics and the full switch logs are in the per-run JSON, which is committed.
+Raw SUMO `tripinfo` output is compressed next to each run and is not committed either. The derived
+metrics and the full switch logs live in the per-run JSON, which is in the evidence folder; the
+repository carries the summaries computed from it.
 
 The shared methodology evidence folder for the course portal is linked in the project record. It holds
 everything in this repository plus the per-run records listed above, so the two together are the complete
