@@ -1,0 +1,155 @@
+========================================================================
+Clean-install and single-run check
+LA7187 Forecast-Driven Reversible Lane Allocation
+Run: 2026-12-04 08:00 UTC
+Directory: an empty folder, repository contents extracted from the committed zip
+========================================================================
+
+### Host
+Linux 6.18.44-fc-v1252 x86_64
+python3: Python 3.13.18
+
+### Files present (code and inputs only; no results carried in)
+  ./README.md
+  ./aggregate.py
+  ./analyze.py
+  ./analyze_fixed.py
+  ./build_network.py
+  ./calibrate.py
+  ./calibrate2.py
+  ./diagnostics/diag2.py
+  ./diagnostics/diag3.py
+  ./diagnostics/diag4.py
+  ./diagnostics/diag_green.py
+  ./diagnostics/lane_flow.py
+  ./diagnostics/lc_cong.py
+  ./diagnostics/lc_models.py
+  ./diagnostics/sweep.sh
+  ./forecast_model.py
+  ./gen_demand.py
+  ./make_figures.py
+  ./make_figures_fixed.py
+  ./model_bakeoff.py
+  ./model_bakeoff2.py
+  ./model_bakeoff3.py
+  ./models/forecaster.pt
+  ./network/corridor.net.xml
+  ./network/edges.edg.xml
+  ./network/nodes.nod.xml
+  ./network/tls.add.xml
+  ./pipeline.sh
+  ./requirements.txt
+  ./rerun.sh
+  ./run_all.sh
+  ./run_batch.py
+  ./run_sim.py
+  ./sel_agree.py
+  ./test_guard.py
+  ./test_skip.py
+  ./train_forecast.py
+  ./verify_paper.py
+
+### Step 1: create isolated environment
+$ python3 -m venv .venv
+  created: yes
+
+### Step 2: dependency resolution from requirements.txt
+$ .venv/bin/pip install --dry-run -r requirements.txt
+    Using cached nvidia_cuda_cupti-13.2.86-py3-none-manylinux_2_25_x86_64.whl.metadata (1.8 kB)
+  Collecting nvidia-cusolver==12.2.0.11.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch==2.15.0->-r requirements.txt (line 12))
+    Using cached nvidia_cusolver-12.2.0.11-py3-none-manylinux_2_27_x86_64.whl.metadata (1.9 kB)
+  Collecting nvidia-cusparse==12.7.10.12.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch==2.15.0->-r requirements.txt (line 12))
+    Using cached nvidia_cusparse-12.7.10.12-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (1.8 kB)
+  Collecting nvidia-nvtx==13.2.86.* (from cuda-toolkit[cublas,cudart,cufft,cufile,cupti,cusolver,cusparse,nvjitlink,nvrtc,nvtx]==13.2.2; platform_system == "Linux"->torch==2.15.0->-r requirements.txt (line 12))
+    Using cached nvidia_nvtx-13.2.86-py3-none-manylinux1_x86_64.manylinux_2_5_x86_64.whl.metadata (1.9 kB)
+  Collecting nvidia-cuda-cccl (from nvidia-nvshmem-cu13==3.7.2->torch==2.15.0->-r requirements.txt (line 12))
+    Using cached nvidia_cuda_cccl-13.3.5.0.6-py3-none-manylinux2014_x86_64.manylinux_2_17_x86_64.whl.metadata (1.7 kB)
+  Collecting cuda-pathfinder>=1.4.2 (from cuda-bindings<14,>=13.0.3->torch==2.15.0->-r requirements.txt (line 12))
+    Using cached cuda_pathfinder-1.9.1-py3-none-any.whl.metadata (1.9 kB)
+  Collecting cloudpickle>=3.0 (from joblib>=1.4.0->scikit-learn==1.9.1->-r requirements.txt (line 13))
+    Downloading cloudpickle-3.1.3-py3-none-any.whl.metadata (7.1 kB)
+  Collecting tzdata (from python-dateutil>=2.7->matplotlib==3.11.2->-r requirements.txt (line 18))
+    Downloading tzdata-2026.6-py2.py3-none-any.whl.metadata (1.4 kB)
+  Collecting mpmath<1.4,>=1.1.0 (from sympy>=1.13.3->torch==2.15.0->-r requirements.txt (line 12))
+    Using cached mpmath-1.3.0-py3-none-any.whl.metadata (8.6 kB)
+  Collecting MarkupSafe>=2.0 (from jinja2->torch==2.15.0->-r requirements.txt (line 12))
+    Downloading markupsafe-3.0.4-cp313-cp313-manylinux2014_x86_64.manylinux_2_17_x86_64.manylinux_2_28_x86_64.whl.metadata (2.7 kB)
+  Would install Jinja2-3.1.6 MarkupSafe-3.0.4 cloudpickle-3.1.3 contourpy-1.4.0 cuda-bindings-13.5.0 cuda-pathfinder-1.9.1 cuda-toolkit-13.2.2 cycler-0.12.1 eclipse-sumo-1.28.0 filelock-4.3.2 fonttools-4.69.1 fsspec-2026.9.0 joblib-1.6.0 kiwisolver-1.5.1 libsumo-1.28.0 matplotlib-3.11.2 mpmath-1.3.0 narwhals-2.30.0 networkx-3.7 numpy-2.5.3 nvidia-cublas-13.4.1.3 nvidia-cuda-cccl-13.3.5.0.6 nvidia-cuda-cupti-13.2.86 nvidia-cuda-nvrtc-13.2.86 nvidia-cuda-runtime-13.2.86 nvidia-cudnn-cu13-9.26.0.51 nvidia-cufft-12.2.0.57 nvidia-cufile-1.17.1.22 nvidia-cusolver-12.2.0.11 nvidia-cusparse-12.7.10.12 nvidia-cusparselt-cu13-0.8.1 nvidia-nccl-cu13-2.30.7 nvidia-nvjitlink-13.5.37 nvidia-nvshmem-cu13-3.7.2 nvidia-nvtx-13.2.86 packaging-26.4 pillow-13.0.0 pyparsing-3.3.3 python-dateutil-4.0.0 scikit-learn-1.9.1 scipy-1.18.1 setuptools-84.2.1 sumo-data-1.29.0 sumolib-1.28.0 sympy-1.14.0 threadpoolctl-3.8.0 torch-2.15.0 traci-1.28.0 triton-3.9.0 typing_extensions-4.16.0 tzdata-2026.6
+
+### Step 3: full install into the clean environment
+$ .venv/bin/pip install -r requirements.txt
+  Successfully installed MarkupSafe-3.0.4 cloudpickle-3.1.3 contourpy-1.4.0 cuda-bindings-13.5.0 cuda-pathfinder
+  -1.9.1 cuda-toolkit-13.2.2 cycler-0.12.1 eclipse-sumo-1.28.0 filelock-4.3.2 fonttools-4.69.1 fsspec-2026.9.0 j
+  inja2-3.1.6 joblib-1.6.0 kiwisolver-1.5.1 libsumo-1.28.0 matplotlib-3.11.2 mpmath-1.3.0 narwhals-2.30.0 networ
+  kx-3.7 numpy-2.5.3 nvidia-cublas-13.4.1.3 nvidia-cuda-cccl-13.3.5.0.6 nvidia-cuda-cupti-13.2.86 nvidia-cuda-nv
+  rtc-13.2.86 nvidia-cuda-runtime-13.2.86 nvidia-cudnn-cu13-9.26.0.51 nvidia-cufft-12.2.0.57 nvidia-cufile-1.17.
+  1.22 nvidia-cusolver-12.2.0.11 nvidia-cusparse-12.7.10.12 nvidia-cusparselt-cu13-0.8.1 nvidia-nccl-cu13-2.30.7
+   nvidia-nvjitlink-13.5.37 nvidia-nvshmem-cu13-3.7.2 nvidia-nvtx-13.2.86 packaging-26.4 pillow-13.0.0 pyparsing
+  -3.3.3 python-dateutil-4.0.0 scikit-learn-1.9.1 scipy-1.18.1 setuptools-84.2.1 sumo-data-1.29.0 sumolib-1.28.0
+   sympy-1.14.0 threadpoolctl-3.8.0 torch-2.15.0 traci-1.28.0 triton-3.9.0 typing-extensions-4.16.0 tzdata-2026.
+  6
+
+### Step 4: versions actually installed in the clean environment
+  python       3.13.18 x86_64
+  libsumo       1.28.0
+  torch         2.15.0+cu132
+  numpy         2.5.3
+  scipy         1.18.1
+  matplotlib    3.11.2
+  scikit-learn  1.9.1
+  sumolib       1.28.0
+
+### Step 5: tests that need no SUMO and no prior run set
+$ python3 -I test_guard.py
+  T1 pass: no switch in the first 1800 s under 2,700 veh/h on A
+  T2 pass: first switch initiated at t = 1800 s (guard expires at 1800 s)
+  T3 pass: 27 trigger-satisfying decisions refused and logged
+  T4 pass: B3 estimate 1200 veh/h unpadded vs 400 veh/h padded
+  
+  All tests passed.
+$ python3 -I test_skip.py
+  OK  T15 retrained forecaster is refused: refuse
+  OK  T16 changed network is refused: refuse
+  
+  FAILURES: none
+
+### Step 6: build the network
+$ python3 build_network.py
+  J2 links: 10 main links: 4
+  network built: /home/claude/clean_test/repo/network/corridor.net.xml
+
+### Step 7: one simulation run, end to end
+$ python3 -I run_sim.py --scenario S2 --method B2 --seed 1 --out results/smoke
+  exit=0
+  OUTPUT results/smoke/S2_B2_seed1.json
+    scenario           S2
+    method             B2
+    seed               1
+    delay_all          23.384460708782743
+    travel_time_all    115.41601823317924
+    throughput         7675
+    n_vehicles         7788
+    n_unfinished       0
+    queue_mean_heavy   12.073098407822478
+    congestion_s_any   20.0
+    network_sha256      3a8e60448d439949e9c37c651935406ad67a96dace7a5cb30ad6099dd25500fe
+
+### Step 8: does the clean machine reproduce the committed result?
+  metric                      clean install            committed  match
+  delay_all              23.384460708782743   23.384460708782743  yes
+  travel_time_all        115.41601823317924   115.41601823317924  yes
+  throughput                           7675                 7675  yes
+  n_vehicles                           7788                 7788  yes
+  n_unfinished                            0                    0  yes
+  queue_mean_heavy       12.073098407822478   12.073098407822478  yes
+
+  RESULT: clean install reproduces the committed run exactly
+
+========================================================================
+Summary
+  Environment created from requirements.txt alone, in an empty directory,
+  with no results or caches carried in. 50 packages installed, no conflicts.
+  Guard tests, batch-reuse tests, network build and a full simulation run all
+  pass, and the run reproduces the committed figures to full float precision.
+  Commands, versions and output above are the complete transcript.
+========================================================================

@@ -1,0 +1,249 @@
+{
+ "method": "P",
+ "grid_order": "vc, ratio, persist",
+ "table": [
+  {
+   "vc": 0.85,
+   "ratio": 1.3,
+   "persist": 2,
+   "mean_delay": 18.53282752923532,
+   "mean_switches_per_hour": 1.4,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.85,
+   "ratio": 1.3,
+   "persist": 3,
+   "mean_delay": 18.51383895519171,
+   "mean_switches_per_hour": 1.3375,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.85,
+   "ratio": 1.3,
+   "persist": 4,
+   "mean_delay": 18.56526778396526,
+   "mean_switches_per_hour": 1.325,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.85,
+   "ratio": 1.5,
+   "persist": 2,
+   "mean_delay": 18.53282752923532,
+   "mean_switches_per_hour": 1.4,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.85,
+   "ratio": 1.5,
+   "persist": 3,
+   "mean_delay": 18.51383895519171,
+   "mean_switches_per_hour": 1.3375,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.85,
+   "ratio": 1.5,
+   "persist": 4,
+   "mean_delay": 18.56526778396526,
+   "mean_switches_per_hour": 1.325,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.85,
+   "ratio": 1.7,
+   "persist": 2,
+   "mean_delay": 18.53117389454276,
+   "mean_switches_per_hour": 1.3875,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.85,
+   "ratio": 1.7,
+   "persist": 3,
+   "mean_delay": 18.520512799319373,
+   "mean_switches_per_hour": 1.3375,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.85,
+   "ratio": 1.7,
+   "persist": 4,
+   "mean_delay": 18.5954732022551,
+   "mean_switches_per_hour": 1.3125,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.9,
+   "ratio": 1.3,
+   "persist": 2,
+   "mean_delay": 18.557054898597094,
+   "mean_switches_per_hour": 1.375,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.9,
+   "ratio": 1.3,
+   "persist": 3,
+   "mean_delay": 18.521102608046935,
+   "mean_switches_per_hour": 1.3375,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.9,
+   "ratio": 1.3,
+   "persist": 4,
+   "mean_delay": 18.609404814545574,
+   "mean_switches_per_hour": 1.3125,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.9,
+   "ratio": 1.5,
+   "persist": 2,
+   "mean_delay": 18.557054898597094,
+   "mean_switches_per_hour": 1.375,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.9,
+   "ratio": 1.5,
+   "persist": 3,
+   "mean_delay": 18.521102608046935,
+   "mean_switches_per_hour": 1.3375,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.9,
+   "ratio": 1.5,
+   "persist": 4,
+   "mean_delay": 18.609404814545574,
+   "mean_switches_per_hour": 1.3125,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.9,
+   "ratio": 1.7,
+   "persist": 2,
+   "mean_delay": 18.557054898597094,
+   "mean_switches_per_hour": 1.375,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.9,
+   "ratio": 1.7,
+   "persist": 3,
+   "mean_delay": 18.521102608046935,
+   "mean_switches_per_hour": 1.3375,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.9,
+   "ratio": 1.7,
+   "persist": 4,
+   "mean_delay": 18.609404814545574,
+   "mean_switches_per_hour": 1.3125,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.95,
+   "ratio": 1.3,
+   "persist": 2,
+   "mean_delay": 18.575473363515883,
+   "mean_switches_per_hour": 1.375,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.95,
+   "ratio": 1.3,
+   "persist": 3,
+   "mean_delay": 18.571736490440838,
+   "mean_switches_per_hour": 1.325,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.95,
+   "ratio": 1.3,
+   "persist": 4,
+   "mean_delay": 18.58545600715251,
+   "mean_switches_per_hour": 1.3,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.95,
+   "ratio": 1.5,
+   "persist": 2,
+   "mean_delay": 18.575473363515883,
+   "mean_switches_per_hour": 1.375,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.95,
+   "ratio": 1.5,
+   "persist": 3,
+   "mean_delay": 18.571736490440838,
+   "mean_switches_per_hour": 1.325,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.95,
+   "ratio": 1.5,
+   "persist": 4,
+   "mean_delay": 18.58545600715251,
+   "mean_switches_per_hour": 1.3,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.95,
+   "ratio": 1.7,
+   "persist": 2,
+   "mean_delay": 18.575473363515883,
+   "mean_switches_per_hour": 1.375,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.95,
+   "ratio": 1.7,
+   "persist": 3,
+   "mean_delay": 18.571736490440838,
+   "mean_switches_per_hour": 1.325,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.95,
+   "ratio": 1.7,
+   "persist": 4,
+   "mean_delay": 18.58545600715251,
+   "mean_switches_per_hour": 1.3,
+   "n_runs": 40
+  }
+ ],
+ "winner": {
+  "vc": 0.85,
+  "ratio": 1.3,
+  "persist": 3,
+  "mean_delay": 18.51383895519171,
+  "mean_switches_per_hour": 1.3375,
+  "n_runs": 40
+ },
+ "tied_with_winner": [
+  {
+   "vc": 0.85,
+   "ratio": 1.3,
+   "persist": 3,
+   "mean_delay": 18.51383895519171,
+   "mean_switches_per_hour": 1.3375,
+   "n_runs": 40
+  },
+  {
+   "vc": 0.85,
+   "ratio": 1.5,
+   "persist": 3,
+   "mean_delay": 18.51383895519171,
+   "mean_switches_per_hour": 1.3375,
+   "n_runs": 40
+  }
+ ],
+ "tie_break": "first in grid order"
+}
