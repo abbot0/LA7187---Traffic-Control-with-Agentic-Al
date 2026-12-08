@@ -1,0 +1,25 @@
+__pycache__/
+*.pyc
+.venv/
+# raw SUMO trip output is large and regenerable; the per-run JSON keeps the derived metrics
+*.tripinfo.xml
+*.tripinfo.xml.gz
+results/*/demand_cache/
+demand/
+# partial run records left by an interrupted run; run_sim.py writes atomically, so a .partial
+# file is never a usable record
+*.partial
+# large or superseded run sets. These are in the shared evidence folder, not in the repository;
+# MANIFEST.sha256 lists what is committed and names each of these exclusions
+results/calib/
+results/calib_fixed/
+results/train/
+results/eval_prov/
+results/verify/
+results/sweep/
+results/bakeoff_cache/
+# LaTeX build products; paper/LA7187_paper_IEEE.pdf is committed, its intermediates are not
+paper/*.aux
+paper/*.log
+paper/*.out
+paper/*.synctex.gz
