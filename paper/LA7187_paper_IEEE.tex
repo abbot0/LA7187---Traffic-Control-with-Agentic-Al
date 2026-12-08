@@ -1,0 +1,310 @@
+\documentclass[10pt,twocolumn,letterpaper]{article}
+\usepackage[T1]{fontenc}\usepackage[utf8]{inputenc}
+\usepackage{times}\usepackage{amsmath,amssymb}\usepackage{booktabs}
+\usepackage[top=0.75in,bottom=1.0in,left=0.625in,right=0.625in,columnsep=0.25in]{geometry}
+\usepackage{array,ragged2e}\usepackage{titlesec}\usepackage{caption}\usepackage{url}\usepackage{balance}
+\captionsetup[table]{labelsep=newline,justification=centering,font=sc,labelfont=sc,skip=2pt}
+\captionsetup[figure]{labelsep=period,font=small,skip=4pt}
+\renewcommand{\thesection}{\Roman{section}}
+\renewcommand{\thesubsection}{\Alph{subsection}}
+\titleformat{\section}[block]{\centering\normalsize\scshape}{\thesection.}{0.5em}{}
+\titleformat{\subsection}[block]{\normalsize\itshape}{\thesubsection.}{0.5em}{}
+\titlespacing*{\section}{0pt}{10pt}{4pt}\titlespacing*{\subsection}{0pt}{8pt}{3pt}
+\setlength{\parindent}{1em}\pagestyle{empty}
+
+\begin{document}
+\twocolumn[
+\begin{@twocolumnfalse}
+\begin{center}
+{\LARGE Forecast-Driven Reversible Lane Allocation\\with Adaptive Signal Control:\\A Controlled SUMO Study\par}
+\vspace{1.2em}
+\begin{tabular}{p{0.42\textwidth}p{0.42\textwidth}}
+\centering Ayush Mehta & \centering\arraybackslash Manthan Mehra \\
+\centering Capstone LA7187 & \centering\arraybackslash Capstone LA7187 \\
+\centering Traffic Control with Agentic AI & \centering\arraybackslash Traffic Control with Agentic AI \\
+\end{tabular}
+\vspace{1.5em}
+\end{center}
+\begin{minipage}{\textwidth}
+\small\noindent\textbf{\textit{Abstract}}---Urban roads often exhibit tidal flows, so one direction can become oversubscribed while the opposing direction runs well below capacity. A reversible lane can move that spare capacity across, but the lane must first be emptied. A reactive policy therefore only begins emptying once the imbalance has already formed, and the lane arrives some minutes after it was needed. We assess whether reallocating a reversible central lane from a 15-minute directional flow forecast improves on a reactive lane policy and on adaptive signals alone. A GRU network, chosen by a validation rule fixed before training, produces the forecast. It feeds a lane policy with explicit persistence, hysteresis, a hold period and a switch cap, together with a clearance process that can abort itself. The policy is assessed alongside fixed-time signals, actuated signals and an otherwise identical reactive policy driven by measured flow. Five demand scenarios and ten shared random seeds are used in SUMO. Thresholds are calibrated on seeds disjoint from the evaluation seeds and then frozen, and every comparison is paired by seed. Against actuated signals the lane policy performs strongly: delay falls by 25.8\% to 51.0\% in the four directional scenarios, peak-direction queues by 28.9\% to 44.3\%, and congestion duration to zero, with throughput unchanged. Under balanced demand neither lane policy changes delay, but the two behave differently: the reactive policy never switches at all, while the forecast-driven policy switches in four of ten runs. Against the reactive policy, which is calibrated separately and so differs in its thresholds as well as its input, the advantage is slight. Only where the heavy direction reverses mid-run does the forecast policy improve unequivocally, by 5.7\% ($p_t = 0.00003$, $p_w = 0.002$), acting eight minutes earlier; elsewhere the gap is at most 1.2\% and often not significant. Those switches are the cost of forecasting: the reactive policy correctly declines them. The forecaster does not appear to be the binding constraint: floored MAPE is 10.5\% against 18.5\% for a last-interval baseline, and seven learned forecasters reproduce the static perfect-foresight lane verdict within a 2.5-point band. No vehicle entered a closed lane across the 200 runs. We also describe in full an earlier complete run set, invalidated because a network-construction fault had silently removed the treatment, which only the lane-utilisation check exposed. We argue that a measure of treatment delivery belongs in any protocol of this kind.
+
+\vspace{0.6em}
+\noindent\textit{Keywords}---reversible lane, tidal flow, dynamic lane allocation, adaptive traffic signal control, short-term traffic flow forecasting, recurrent neural network, GRU, SUMO, microscopic traffic simulation, controlled simulation study
+\end{minipage}
+\end{@twocolumnfalse}
+\vspace{1.2em}
+]
+
+\section{Introduction}
+Urban roads commonly display directional, or tidal, flow. During the morning peak the inbound direction may approach or exceed the capacity of the lanes allocated to it while the outbound direction runs well under capacity; in the evening the reverse holds. Lane allocation, however, is typically fixed. The inefficiency is structural: sufficient road capacity exists, but it sits on the wrong side of the centre line.
+
+Two families of intervention are available. Adaptive signals alter green durations in response to measured flow and are now widely adopted, and much has been published on both traditional actuated control and, more recently, reinforcement learning [1]--[4]. Signals, however, cannot reallocate a lane. Reversible lanes can, by assigning a median lane to whichever direction needs it [5]--[7]. The two interventions therefore target different constraints, and the question of interest is what a reversible lane adds to a corridor that already has adaptive signals.
+
+Unlike a signal, a reversible lane carries a timing penalty. Reallocation requires clearing the lane, which takes around two minutes on a one-kilometre corridor, and throughout that period the lane carries no traffic in either direction. A reactive policy can only begin clearing once the imbalance has appeared, so the lane becomes available several minutes later than it was wanted. The natural remedy is anticipation: forecast directional demand over a horizon longer than the clearance time and begin the switch early. Short-term flow forecasting is a well-developed field, and recurrent and graph models routinely predict 15-minute-ahead flows with usable accuracy [8]--[12].
+
+Anticipation carries its own risk. A noisy forecast near a threshold can make the policy oscillate, and each spurious switch costs roughly two minutes of dead lane capacity. An anticipatory reversible-lane policy is therefore only meaningful if it is coupled to explicit stability machinery and if the cost of switching is measured rather than assumed away.
+
+This paper asks a narrow question. On a single signalised corridor that already runs adaptive signals, does a reversible median lane driven by a 15-minute directional forecast reduce delay compared with (i) fixed-time signals, (ii) adaptive signals alone, and (iii) an otherwise identical policy driven by measured rather than forecast flow? The third comparison carries the argument. The reactive baseline shares the trigger form, revert rule, hold, cap and clearance procedure with the proposed policy and differs in the source of the lane decision. It is not a manipulation of that input alone: each policy is calibrated on its own grid, so the two also end up with different thresholds (Section III-F). The comparison is therefore between two separately tuned policies, one anticipating and one reacting, and we read any difference as the combined effect of the input and of the thresholds that input calls for. A clean isolation of anticipation would require both policies to run at a common setting, which we have not done.
+
+Our contributions are three. First, a forecast-driven reversible-lane policy with explicit persistence, hysteresis, a hold period and a switch cap, together with a modelled clearance sequence that can abort itself. Second, a controlled evaluation of that policy against fixed-time, adaptive and reactive baselines across five demand scenarios and ten shared random seeds, with thresholds calibrated on seeds disjoint from the evaluation set and frozen beforehand, and with all statistics paired by seed. Third, a worked account of a network-construction fault that silently removed the treatment from an entire 200-run experiment while leaving every outcome measure correct, together with the check that caught it. On the corrected network the lane policy markedly outperforms our configured actuated baseline, while anticipation adds little over reaction except where demand reverses mid-run. We report both the size of the first effect and the narrowness of the second, because the conditions under which forecasting does not pay are as useful to practitioners as those under which it does.
+
+\section{Related Work}
+\subsection{Reversible and tidal-flow lane control}
+Research on reversible lanes spans network design, optimisation-based control and reactive control. At the design end, Conceição \textit{et al.} [26] formulate the Reversible Lane Network Design Problem for smart cities, treating lane direction as a planning variable across a network. Cai \textit{et al.} [13] optimise reversible-lane provision across an urban road network and explicitly account for the adjustment time a switch consumes, which is the cost our clearance sequence models. Sun \textit{et al.} [5] propose a two-stage robust optimal signal control with reversible lanes for an isolated junction, coupling lane assignment and signal timing under demand uncertainty.
+
+At the control end, Ampountolas and colleagues [6] study motorway tidal-flow lane control and its optimal control formulation, showing that lane reassignment can be posed as a feedback control problem rather than a scheduling one. Li \textit{et al.} [7] develop a dynamic lane-reversal strategy for intelligent transport settings. Mao \textit{et al.} [14] design a real-time dynamic reversible lane within a cooperative vehicle--infrastructure environment, reporting a 27.4\% reduction in delay and a 13.5\% reduction in emissions against a timing-control comparator. Zhou \textit{et al.} [15] consider joint control of reversible lanes at junction groups. Xie \textit{et al.} [16] integrate lane clearance explicitly with signal coordination, and are among the closest to us in treating clearance as a first-class part of the control problem rather than an implementation detail.
+
+Closest to our own question is Liu \textit{et al.} [25], whose PEARL scheme couples an attribute-enhanced bidirectional LSTM forecaster with a bi-level optimisation for lane reassignment; the upper level maximises section throughput and the lower level minimises travel cost. It is evaluated in VISSIM over 16.8\,km of the tolled Guangfo Expressway. We therefore do not claim novelty in combining forecasting with lane reassignment, which has been done. PEARL also carries a reactive comparator: the same bi-level optimisation driven by current rather than predicted demand. Against no control, the forecast-driven scheme raises total throughput by 4.47\% where the reactive optimiser reaches 2.97\%, and where the reactive optimiser increases mean travel time by 17.5\,s the forecast scheme reduces it by 11.6\,s. The increment from anticipation is real but limited, which is the same shape of result we report, in a markedly different context. Three differences matter. First, PEARL operates between toll gates with no signal control, so there is no need to separate what the lane contributes from what the signal plan contributes. Second, PEARL's optimisation explicitly excludes the effects of lane changing and assumes homogeneous lanes, whereas we model lane changing microscopically and quantify the flow a reallocated lane discharges. Third, PEARL fixes clearance at 15 minutes and its plan changes lane direction three times in a day, where we decide every 60 seconds under a switch cap with an abortable clearance, and report switching stability as an outcome.
+
+Learning methods are beginning to appear. Dong \textit{et al.} [17] apply deep Q-learning to the signal transitions that accompany a tidal lane opening. Pérez-Méndez \textit{et al.} [27] model adaptive reversible lanes with cellular automata. Striewski \textit{et al.} [18] evaluate several adaptive tidal-flow rules across a large Aimsun campaign, reporting travel-time reductions of up to 81\% for an occupancy-based rule under favourable conditions. Lobonț and Pînzariu [19] simulate a real scheme in Synchro and are notable for reporting a mixed outcome, better at one junction and worse at another.
+
+Two gaps motivate this work. First, among the studies we reviewed the comparator is fixed-time control or an actuated plan whose tuning is not described, so the marginal value of the lane over the signal plan is left unclear. Second, switching stability is frequently handled implicitly or left to a tuned hysteresis constant, and the frequency and cost of unnecessary switches are rarely reported as outcomes in their own right.
+
+\subsection{Short-term traffic forecasting}
+Short-term flow forecasting is what makes anticipation possible, and recurrent architectures are well established for it. Zhao \textit{et al.} [8] apply LSTM networks directly, and Khan \textit{et al.} [20] survey LSTM-based short-term prediction. Lee \textit{et al.} [21] classify the field by input representation and technique, identify the RNN as the method of choice for sequential traffic data with LSTM its commonest variant, and report improvement over ARIMA and historical-average baselines; notably, that survey names no error metric anywhere, so it establishes which methods are used rather than how much they gain.
+
+Where network structure matters, spatio-temporal graph models set the benchmark [9]--[11], and attention and transformer components have been added more recently [12], [22].
+
+Our setting is a two-channel sequence task. The corridor contains linked roads and two signalised junctions, J1 and J2, so spatial dependency is present; because it carries only two directional streams, and we forecast each direction's entry flow separately, we judged a graph representation unnecessary rather than impossible. Section IV-D supports that judgement, since a plain multilayer perceptron matches the recurrent models, which suggests little exploitable structure beyond each channel's own recent history. We therefore adopt a single-layer recurrent model, and treat the choice between LSTM and GRU as a selection rule fixed before training rather than a tuning opportunity. What matters more than architecture, for our purposes, is how accuracy is reported: in every forecasting study we reviewed, model quality is judged in error terms, and none scores a model against the control decision it exists to serve. Those two things, we find, can diverge sharply.
+
+\subsection{Adaptive signal control}
+Traditional actuated signals extend a green phase while the gap between vehicles stays below a threshold, and this is the practical baseline on most instrumented corridors. Reinforcement learning has been applied extensively to signal control, with three systematic reviews covering the area from complementary angles [1], [3], [4] and Yau \textit{et al.} [2] surveying the earlier model and algorithm landscape. We propose no new signal controller. We hold the signal controller fixed across our three adaptive conditions precisely so that the lane policy is the only variable, and use SUMO's actuated controller as that fixed component.
+
+\subsection{Simulation and calibration}
+SUMO is the simulation platform [23], [24]. Calibrating microscopic simulation to local conditions is itself an active topic. We note explicitly that our study is not calibrated to a real corridor: demand is synthetic and driver parameters are SUMO defaults. This is a deliberate scope limit, discussed in Section VI, and it means our results speak to the relative ordering of control strategies under controlled conditions rather than to absolute delay values at any real site.
+
+\section{Method}
+\subsection{Scope and simulation environment}
+The study is simulation only, conducted in SUMO 1.28.0 through the TraCI Python interface at a one-second step. The test bed is a single 1.0\,km signalised corridor with a 50\,km/h limit, bounded by two signalised junctions, J1 and J2, each crossed by a single-lane side street carrying through traffic only. Each direction has two through lanes plus one reversible median lane, referred to below as the swing lane. Free-flow traversal takes approximately 72\,s, a figure that enters the clearance rule directly.
+
+Reallocating a lane is modelled as a change of lane permissions, standing in for bollard or road-stud actuation. No hardware is modelled and no deployment is claimed. Out of scope: city-wide networks, physical deployment, legal approval, driver-behaviour studies, pedestrians and cyclists, and accidents.
+
+\textit{Implementation of the swing lane.} TraCI cannot reverse a lane's direction at runtime. The swing lane is therefore implemented as a third lane on each of the two directional edges, with exactly one copy open at any instant. A closed copy permits only the vehicle class \texttt{authority}, which no vehicle in this study uses; an open copy permits \texttt{passenger}. Because each copy belongs to its own directional edge and is reachable only by that direction's routes, no vehicle can enter a copy against the flow. A standalone test confirms the mechanism behaves as intended, and a corridor-wide monitor described in Section III-F verifies it in every production run.
+
+\subsection{Demand scenarios}
+Demand is synthetic. Rates are given in vehicles per hour per direction and interpolated linearly between knots expressed in minutes from the start of a run. Five scenarios are used. S1 holds both directions at 1,200\,veh/h throughout, as a balanced control condition. S2 is a morning tidal peak: 1,200/1,200 until $t{=}30$, ramping to 2,400/800 by $t{=}50$, held to $t{=}100$, returning to 1,200/1,200 by $t{=}120$. S3 is S2 with the directions exchanged. S4 is S2 plus three five-minute surges of $+20\%$ on the heavy direction, peaking at 2,880\,veh/h, with start times drawn per seed between $t{=}50$ and $t{=}95$ and separated by at least ten minutes. S5 reverses mid-run, the peak crossing from direction A to direction B between $t{=}75$ and $t{=}95$ before returning to balance.
+
+Peak demand on the heavy direction is set to exceed the capacity of two lanes but not of three, which is the regime in which a reversible lane can in principle help. Arrivals are Poisson at the instantaneous rate, generated by thinning. A burst rule multiplies the rate by 1.2 in any given five-minute bin and direction with probability 0.10, drawn from the run's seed. Side streets carry a constant 250\,veh/h per approach. Vehicles are passenger cars with SUMO default car-following and driver parameters, unchanged between methods.
+
+Each run lasts 130 minutes. The first 10 minutes are a warm-up excluded from all metrics, leaving a 120-minute measurement window. Demand files are generated once per scenario and seed and then frozen, so all four methods meet identical arrivals and every comparison is paired.
+
+\subsection{Methods compared}
+B1, fixed-time signals with static lanes, uses a 90-second cycle with zero offset: 50\,s main green, 3\,s yellow, 2\,s all-red; 30\,s side green with the same intergreen. The swing lane stays closed, giving two lanes per direction.
+
+B2, actuated signals with static lanes, uses SUMO's actuated controller with main green between 15 and 60\,s, side green between 8 and 30\,s, and the same intergreen. Detectors sit approximately 42\,m upstream of each stop line, three seconds of travel at the speed limit. A green is extended while the vehicle gap remains below 3.0\,s, and the controller rests on main green absent a side-street call. The swing lane stays closed.
+
+B3, actuated signals plus reactive lane allocation, is identical to B2 in signal operation, with the swing-lane policy of Section III-D driven by the measured flow of the preceding 15 minutes.
+
+The proposed method is identical to B3 except that the lane decision uses the forecast of Section III-E in place of measured flow.
+
+B3 is the comparison that counts. It shares the trigger form, revert rule, persistence requirement, hold, switch cap and clearance sequence with the proposed method. Because each policy is calibrated independently, the two also differ in their frozen thresholds: $v/c$ 0.85, ratio 1.5, persistence 2 for B3, against $v/c$ 0.85, ratio 1.3, persistence 3 for the proposed method. The contrast therefore separates anticipation from reallocation but does not isolate the forecast input by itself.
+
+\subsection{Lane allocation policy}
+A decision is taken every 60\,s, based on a lane-pressure ratio in each direction:
+\begin{equation}
+v/c = \frac{\text{flow}}{\text{lanes} \times 1{,}000\ \text{veh/h}}
+\end{equation}
+The figure of 1,000\,veh/h per lane is a fixed nominal reference derived from a saturation flow of 1,800\,veh/h scaled by the 50/90 green ratio of the fixed-time plan. It is a heuristic rather than a measured capacity, held constant across all methods so that the pressure measure cannot drift with the controller under evaluation.
+
+\textit{Trigger.} A direction wins the swing lane when three conditions hold together for a set number of consecutive decisions: its own $v/c$ on current lanes is at or above the $v/c$ threshold, the ratio between the two directions is at or above the ratio threshold, and the opposing direction stays at or below 0.80 on its own two lanes. The rule is symmetric.
+
+\textit{Revert.} The lane returns to the balanced 2+2 configuration once the demand ratio falls to 1.2 or below, or the favoured direction's $v/c$ on two lanes falls to 0.75 or below, held for the same number of decisions. Trigger and revert thresholds deliberately differ, and that gap is the hysteresis.
+
+\textit{Hold.} After any switch completes, nothing may change for ten minutes; this hold doubles as the cooldown. Above it sits a hard ceiling of four switches in any rolling 3,600\,s.
+
+\textit{Clearance.} The lane is closed to new entries and a 20-second warning is shown. The system then waits until the lane reads empty \textit{and} at least one free-flow traversal time has elapsed, allows five seconds of buffer, and opens the lane to the other direction. Should the lane still not be clear after 180\,s, the switch is abandoned, the previous direction reopens, and the cancellation is logged. A committed switch can therefore be called off by the policy itself.
+
+\subsection{Forecasting component}
+The forecaster reads the last 30 one-minute entry counts in each direction and returns the total each direction will see over the next 15 minutes, converted to veh/h for the pressure measure. It refreshes every 60\,s.
+
+\textit{Model selection.} The selection rule was fixed before any experiment. An LSTM and a GRU of matched size --- one layer, 64 units, dropout 0.1, Adam at $10^{-3}$, batch 64, at most 100 epochs with early stopping at patience 10 --- each train over three seeds, and whichever has the lower mean validation MAE wins, except that a gap under 1\% goes to the GRU. In the event the LSTM came out at 147.38\,veh/h and the GRU at 148.75, a difference of 0.93\%. The LSTM was therefore nominally ahead, the gap fell inside the tie band, and the GRU was selected by the rule rather than on merit. Seed 1 had the lowest validation MAE among the GRU runs and is the saved checkpoint. Training data comes from B2 runs with static lanes, on seeds disjoint from both the calibration and evaluation sets.
+
+\textit{Early windows.} Counting starts at $t{=}0$, but no full 30-minute window exists until $t{=}30$\,min, so the input is zero-padded until then. Such a window lies outside the training distribution, and recurrent networks are not monotonic in their inputs, so the output could be high, low or about right. The safeguard is therefore a hard rule rather than an argument about model behaviour: before $t{=}30$\,min no lane change is permitted at all. The controller enforces it, every refused decision is logged, and a unit test covers it. For the reactive policy the padding effect can be stated exactly, since its input is a sum and zero-padding can only reduce it; no such statement is available for the neural model.
+
+\subsection{Experimental protocol}
+Three seed sets, none overlapping: 1--10 for evaluation, 101--110 for calibration, and 201--245 for forecaster history, the last divided into 30 training, 5 validation and 10 test seeds. Nothing from an evaluation run touches either the model fit or the threshold choice.
+
+B3 and the proposed policy each run an identical 27-candidate grid, $v/c \in \{0.85, 0.90, 0.95\} \times \text{ratio} \in \{1.3, 1.5, 1.7\} \times \text{persistence} \in \{2,3,4\}$, over S2--S5 on the calibration seeds, 1,080 runs per method. The winner is the candidate with the lowest mean delay within the four-switches-per-hour cap, and is frozen before any evaluation run. On the corrected network the winners were $v/c$ 0.85, ratio 1.5, persistence 2 for B3, and $v/c$ 0.85, ratio 1.3, persistence 3 for the proposed method. The two therefore differ in ratio and persistence as well as in input. That is a deliberate consequence of calibrating each policy on its own terms, since the thresholds a forecast calls for need not be those a measurement calls for, and it is why the B3 contrast does not isolate the forecast input by itself.
+
+Rates are always divided by the 120-minute measurement window and never by the 130-minute run length. We insert no vehicle after the nominal end, but the simulation keeps running until everyone finishes, so a vehicle still queuing at the end carries its full delay into the statistics instead of vanishing from them; otherwise the more congested methods would be flattered. One run --- one seed in one scenario --- is the independent unit, giving $n = 10$. Confidence intervals span those ten seeds, methods are compared seed by seed with a paired $t$-test and a Wilcoxon signed-rank test, both of which we report in every case, and nothing is pooled across scenarios. We run three contrasts in each of five scenarios, so the primary delay analysis is a family of fifteen tests. Agreement between two tests on the same data is not a correction for multiplicity, so we apply one: Holm--Bonferroni across those fifteen, separately for each test. Adjusted values are reported alongside the raw ones in \texttt{results/comparison/corrected\_vs\_original.txt}, and a claim is made only where both tests survive adjustment at the 5\% level. Comparisons on the secondary outcomes, queue and switching rate, are reported unadjusted and are exploratory.
+
+\subsection{Metrics}
+Delay per vehicle is SUMO's \texttt{timeLoss} plus insertion delay, the time a vehicle waits to be placed on the network, so demand that cannot enter is counted rather than discarded. Queue length is measured at each downstream stop line as the length in metres of the contiguous run of vehicles travelling below 5\,km/h whose first member lies within 20\,m of the line, taken as the maximum across the three lanes of a direction and sampled every 10\,s throughout the measurement window. Congestion duration is the total time either direction's sampled queue exceeds 150\,m, credited at 10\,s per sample. Throughput is vehicles completing their route inside the window. A completed switch counts as unnecessary when the next switch is initiated within 20 minutes of its completion and either returns the lane to its previous state or flips the direction; the rule was fixed before the evaluation runs.
+
+Forecasts are scored only on complete windows: each supplies a full 30-minute input and a full 15-minute target, and partial or zero-padded windows are dropped. The 8,600 scored values are two directional predictions on each of 4,300 windows, not 8,600 independent observations. Percentage error is a floored MAPE with the denominator floored at 1\,veh/h; the floor was never reached in this test set.
+
+\section{Results}
+All 200 evaluation runs completed with no vehicle left unfinished. Section IV-E explains why this is the second such set and what happened to the first.
+
+\subsection{Delay}
+Table I gives mean delay per vehicle. Compared with fixed-time control the proposed method reduces delay by between 32.7\% and 92.1\% in every scenario, at $p_t < 0.001$ and $p_w = 0.002$ throughout. That comparison introduces actuation and lane reallocation together, however, so it does not assess the lane policy on its own.
+
+Compared with actuated control alone, which does isolate the lane policy, the reductions are large wherever demand is directional: $-30.2\%$ in S2, $-33.0\%$ in S3, $-51.0\%$ in S4 and $-25.8\%$ in S5, every one significant on both tests (Table II). Under Holm--Bonferroni adjustment across the fifteen primary delay comparisons, every contrast against fixed-time and against actuated control survives at the 5\% level on both tests, as does S5 against the reactive policy (adjusted $p_t < 0.001$, $p_w = 0.029$). S2 against the reactive policy survives only marginally (adjusted $p_t = 0.042$, $p_w = 0.049$), which reinforces reading its 0.2\,s as statistically detectable rather than practically meaningful. S1, S3 and S4 against the reactive policy do not survive adjustment. No conclusion in this paper rests on a comparison that fails adjustment.
+
+S1 delay does not move at all. That is the desired outcome, since with symmetric demand there is nothing to reallocate, but it is not achieved the same way by both policies: the reactive policy never switches in S1, while the proposed method switches 11 times across its ten S1 runs, in four of them (Section IV-C). The lane returns before the delay statistics register it, so the outcome is unchanged while the behaviour is not.
+
+Set against the reactive policy, which addresses the forecast element but, being separately calibrated, does not isolate it, the findings are far more limited. S5 separates the two clearly at $-5.7\%$. S2 is also significant at $-1.2\%$, but that is 0.2\,s on a mean delay of 18.6\,s and we do not treat it as practically meaningful. S1, S3 and S4 show nothing. S5 is the only scenario in which the heavy direction reverses during the run, and so the only one in which the two policies are required to do visibly different things.
+
+Under Holm--Bonferroni adjustment across the fifteen primary delay comparisons, every contrast against fixed-time and against actuated control survives at the 5\% level on both tests, as does S5 against the reactive policy (adjusted $p_t < 0.001$, $p_w = 0.029$). S2 against the reactive policy survives only marginally (adjusted $p_t = 0.042$, $p_w = 0.049$), which reinforces reading its 0.2\,s as statistically detectable rather than practically meaningful. S1, S3 and S4 against the reactive policy do not survive adjustment, consistent with their raw values. No conclusion in this paper depends on a comparison that fails adjustment.
+
+\begin{table}[t]
+\caption{Mean delay per vehicle (s), with 95\% confidence interval half-widths across ten seeds}
+\centering\small
+\begin{tabular}{lrrrr}
+\toprule
+ & B1 & B2 & B3 & Proposed \\
+\midrule
+S1 & 25.5$\pm$0.2 & 17.2$\pm$0.2 & 17.2$\pm$0.2 & 17.2$\pm$0.2 \\
+S2 & 185.2$\pm$19.6 & 26.3$\pm$2.9 & 18.6$\pm$0.3 & 18.4$\pm$0.2 \\
+S3 & 195.1$\pm$34.7 & 27.2$\pm$3.6 & 18.4$\pm$0.2 & 18.3$\pm$0.2 \\
+S4 & 237.3$\pm$24.0 & 38.5$\pm$9.1 & 19.0$\pm$0.2 & 18.9$\pm$0.2 \\
+S5 & 116.4$\pm$13.5 & 25.2$\pm$1.6 & 19.8$\pm$0.3 & 18.7$\pm$0.2 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[t]
+\caption{Paired change in delay for the proposed method, by scenario ($n=10$ seeds, negative is less delay)}
+\centering\small
+\begin{tabular}{lrrrrrr}
+\toprule
+ & \multicolumn{3}{c}{vs.\ B2 actuated} & \multicolumn{3}{c}{vs.\ B3 reactive} \\
+\cmidrule(lr){2-4}\cmidrule(lr){5-7}
+ & $\Delta$ & $p_t$ & $p_w$ & $\Delta$ & $p_t$ & $p_w$ \\
+\midrule
+S1 & $-0.3\%$ & 0.150 & 0.125 & $-0.3\%$ & 0.150 & 0.125 \\
+S2 & $-30.2\%$ & $<$0.001 & 0.002 & $-1.2\%$ & 0.008 & 0.010 \\
+S3 & $-33.0\%$ & $<$0.001 & 0.002 & $-0.9\%$ & 0.088 & 0.105 \\
+S4 & $-51.0\%$ & 0.001 & 0.002 & $-0.5\%$ & 0.330 & 0.375 \\
+S5 & $-25.8\%$ & $<$0.001 & 0.002 & $-5.7\%$ & $<$0.001 & 0.002 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Queues, travel time and throughput}
+As with delay, mean queue in the heavier direction falls by 79.4\% to 82.8\% against fixed-time control, and, more to the point, by 28.9\% to 44.3\% against actuated control in S2--S5. Every one of those comparisons gives $p_t < 0.001$ and $p_w = 0.002$, the smallest value a Wilcoxon signed-rank test can return at $n=10$. S1 again shows no change. Against the reactive policy, S1 ($-0.3\%$, $p_t = 0.538$, $p_w = 0.500$), S2 ($-0.1\%$, $p_t = 0.940$, $p_w = 0.922$), S3 ($-1.1\%$, $p_t = 0.375$, $p_w = 0.432$) and S4 ($+0.3\%$, $p_t = 0.874$, $p_w = 0.557$) show nothing; only S5 moves, by $-5.6\%$ ($p_t = 0.004$, $p_w = 0.010$), mirroring the delay result.
+
+Travel time follows the same pattern. In S2 it falls from 277.2\,s under fixed-time control and 118.3\,s under actuated control to 110.3\,s; in S4, from 329.4\,s and 130.6\,s to 111.0\,s.
+
+Of the three measures, congestion duration improves most dramatically. Under fixed-time control it runs to roughly 1,000\,s per run in S2--S5. Actuated control cuts it to between 37 and 77\,s. With lane reallocation it is zero in every run of S2, S3 and S4; for the proposed method it is also zero in every run of S5, while the reactive policy still leaves 10\,s in three of its ten S5 runs. Spillback stops happening rather than merely becoming less common.
+
+Throughput stays within 0.1\% of actuated control everywhere and differs significantly in no scenario. At the demands tested the corridor is not capacity-limited under actuated control, so the lane policy improves delay and queue rather than vehicles served. That both bounds and strengthens the finding: the gains cannot be attributed to serving more traffic, and nothing has been sacrificed to obtain them.
+
+\subsection{Switching and safety}
+Across its 50 runs the proposed method made 121 switches, between 0.0 and 2.5 per hour, and the reactive policy 89. Both sit comfortably inside the cap of four. Both are busiest in S5, where the mid-run reversal forces the lane back again: 40 switches for the proposed method against 30 for the reactive one.
+
+The proposed method also switches more often than the reactive one, by 26.3\% in S2 ($p_t = 0.015$, $p_w = 0.062$), 10.0\% in S3 ($p_t = 0.168$, $p_w = 0.500$), 20.0\% in S4 ($p_t = 0.037$, $p_w = 0.125$) and 33.3\% in S5 ($p_t < 0.001$, $p_w = 0.002$). Only S5 satisfies the criterion we set in Section III-F, that both tests agree at $p \le 0.01$; the S2 and S4 increases are supported by the $t$-test alone and we do not claim them. S5 is also the only scenario in which the additional switching returns anything measurable in delay.
+
+It also switches when it should not. By the 20-minute definition fixed in advance, five of the proposed method's 121 switches were unnecessary, or 4.1\%, against none at all for the reactive policy. Four of the five fall in S1, the balanced scenario, where measured flow never crosses the trigger and forecast noise occasionally does. These switches carry no offsetting benefit, and they occur in a scenario that makes up a fifth of our test set. We read them as a cost of acting on a forecast rather than on measurement, with the caveat that the proposed method also runs a lower ratio threshold, 1.3 against 1.5, which makes it readier to act on any input; the two causes are not separated here.
+
+Across the 200 runs no vehicle entered a closed swing lane, and no clearance was cancelled. The earliest lane change anywhere occurred at $t = 1{,}800$\,s exactly, which is the guard boundary, and 17 decisions satisfied the trigger before $t{=}30$\,min and were refused.
+
+\subsection{Forecast accuracy}
+Scored over 4,300 windows from the ten test seeds, which is 8,600 directional predictions, the selected GRU returns MAE 154.9\,veh/h, RMSE 235.6 and floored MAPE 10.5\%. A same-as-last-interval baseline gives 272.8 / 398.1 / 18.5\%, and a historical average 556.4 / 633.1 / 42.1\%. The smallest actual 15-minute total anywhere in the test set was 608\,veh/h.
+
+A further nine-model benchmark was run after the main results, selecting on validation data alone, with each architecture trained over five seeds (Table III). The final column, trigger agreement, is the proportion of test windows on which a model's five-seed averaged forecast yields the same verdict as perfect foresight under a static two-lane application of the frozen thresholds, recomputed against the thresholds of the corrected run set. It is a property of the trigger rule and not of the sequential controller: persistence counting, the hold, the switch cap and clearance play no part in it, so it should not be read as the number of real lane decisions that would change. Of the seven learned models, agreement ranges from 86.1\% to 88.6\%, and within the five neural architectures the spread is only 1.2 percentage points, while the last-interval baseline reaches 74.1\% and the historical average 29.6\%. A paired bootstrap gives CNN-LSTM an advantage over the GRU of 7.2\,veh/h in mean per-model test MAE, with a 95\% interval of $[-10, -7]$ excluding zero, accompanied by $+1.2$ percentage points of static trigger agreement. Two caveats attach to that interval. It resamples forecast windows as independent rows when consecutive windows overlap, so it understates uncertainty; resampling whole seed-and-scenario runs would be the stronger procedure. And it is computed on ensemble-averaged predictions while the 7.2\,veh/h figure averages individual per-seed model scores, so the two are not the same quantity. The single saved GRU checkpoint that drives every simulation run here agrees with perfect foresight on 87.3\% of the 4,300 windows and raises a false trigger on 5.1\%. The step worth having is the one from the naive baseline to any learned model at all.
+
+\begin{table}[t]
+\caption{Forecaster benchmark on the test seeds, five training seeds per architecture. Trigger agreement is scored against the thresholds frozen on the corrected network; each row is the five-seed ensemble}
+\centering\small
+\begin{tabular}{lrrr}
+\toprule
+Model & MAE (veh/h) & MAPE & Trigger agree. \\
+\midrule
+CNN-LSTM & 146.6$\pm$4.2 & 9.7\% & 88.6\% \\
+MLP & 149.2$\pm$0.6 & 9.9\% & 88.4\% \\
+LSTM & 149.9$\pm$3.5 & 10.0\% & 88.1\% \\
+BiLSTM & 151.5$\pm$2.5 & 10.0\% & 87.8\% \\
+GRU (selected) & 153.7$\pm$2.5 & 10.2\% & 87.5\% \\
+Gradient boosting & 161.3 & 11.2\% & 87.7\% \\
+Ridge regression & 209.8 & 14.9\% & 86.1\% \\
+Last interval & 272.8 & 18.5\% & 74.1\% \\
+Historical average & 556.4 & 42.1\% & 29.6\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Validity check: is the lane being used?}
+Our approved methodology recorded no measure of how much traffic the swing lane actually carries. Adding one proved the most consequential change in the study, and we describe what happened.
+
+An initial 200 runs under the method above showed no improvement from the lane policy in any scenario, and a 33\% increase in delay under surge demand. Investigating why led us to quantify lane use. When SUMO builds a network it assigns vehicle-class permissions to the short internal lanes that carry traffic across a junction, inheriting them from the directional lane each one continues. The swing lane was built closed, so its internal continuation through junction J2 was built closed with it, and opening the directional lane at runtime left that internal lane untouched. The lane could be entered but not left. Across all 200 runs of that set it discharged no traffic at all, 0.0\% of its direction's flow. The policy had been paying the full price of clearance for a lane that was not, in the simulation, a lane.
+
+The repair applies the same permission change to every internal lane continuing from a lane whose permission changes, resolved once per lane through the simulator's link table. Thresholds were then recalibrated from scratch on the original calibration seeds, since the earlier calibration had been tuned against an unusable lane, and the full evaluation set was re-run. Every result in this paper comes from that corrected set. The original set is preserved. Within it, fixed-time and actuated control reproduce to the decimal, as they must, since neither touches lane permissions, and that serves as a check on both the demand generation and the simulator.
+
+In the corrected set the swing lane carries 21.3\% of its direction's discharged flow in S2, 21.7\% in S4 and 16.0\% in S5 while allocated. That is below the third a perfectly evenly used lane would take, which is unsurprising given SUMO's keep-right default and the lane's position against the median, but it is a long way from the 0.0\% we had been measuring. Occupancy share and flow share are now logged separately in every run record, because they are distinct quantities; previously they had been conflated.
+
+The methodological point deserves stating rather than burying. A controller can be instrumented, logged, unit-tested and statistically well-behaved and still be operating in a simulation that does not contain the mechanism under study. Every measure in the first run set was correctly computed and the statistics over it were sound; what was missing was a single check that the treatment had been delivered at all. We would now treat a measure of treatment delivery as a core component of a simulation protocol of this kind, specified before testing alongside the outcome measures and reported with them.
+
+Two further bounds remain. Corridor throughput tops out near 3,300\,veh/h because vehicles enter at the start of a 1\,km edge, so this test bed cannot be pushed deep into oversaturation. And in S4 a surge landing on a burst bin should reach 3,456\,veh/h, but the demand generator's thinning ceiling clips it to 3,000, so S4 demand sits slightly below its stated profile.
+
+\section{Discussion}
+Two conclusions emerge, and they differ greatly in magnitude.
+
+The first is that reallocating a lane is highly beneficial on a corridor already fitted with adaptive signals. Delay falls by between a quarter and a half, peak-direction queues by around a third, and spillback is eliminated, with throughput unaffected. S4 shows it most plainly: actuated control leaves 38.5\,s of delay per vehicle and the lane policy takes it to 18.9. This is the part of the hypothesis that stands, and it stands in both the reactive and the forecast-driven form.
+
+The second is that anticipation adds only limited value over reaction. In three of the four directional scenarios there is no reliable advantage to a policy that predicts the next fifteen minutes over one that simply reads the last fifteen. Only S5 shows one, and the reason is legible. In S2, S3 and S4 the imbalance arrives once and persists: the reactive policy is late by roughly one trigger window at the start of the peak and correct for the remaining fifty minutes, so its lateness amortises away. In S5 the heavy direction reverses mid-run, the lane must be taken back and given to the other side, and lateness is paid twice. The proposed method opens the lane at $t = 2{,}100$\,s against the reactive policy's $t = 2{,}580$\,s, eight minutes earlier. We take that timing difference to be the main source of its 5.7\%, while noting that the two policies also carry different thresholds, so we cannot attribute the gap to the forecast input by itself.
+
+That reading yields a testable prediction, which we state as one: the value of anticipation should scale with the number of demand transitions per unit time, and not with forecast accuracy. A corridor whose demand turns over twice within a peak should repay forecasting roughly twice as well as one that turns over once. We have not tested this, and it is the obvious next experiment.
+
+Three candidate explanations present themselves for the limited margin, and our evidence distinguishes them to differing degrees.
+
+\textit{The extra checks suggest the forecaster is not the binding constraint.} Its error is 10.5\% against 18.5\% for the naive baseline, and seven learned forecasters spanning linear, tree-based, convolutional, recurrent and bidirectional families reproduce the static perfect-foresight lane verdict within 2.5 percentage points of one another, the five neural architectures within 1.2. Care is needed in reading that. The check applies a static trigger to averaged predictions, not our sequential controller with its persistence, hold and clearance machinery, so it bounds the sensitivity of the trigger rule to forecast quality rather than the sensitivity of the delay result to the deployed model. Replaying alternative forecasters through the full controller would be needed for the stronger claim. What it does indicate is that once predictions clear a decision threshold reliably, further precision has little left to give a threshold-based controller, and that the step worth paying for is the one from the naive baseline, at 74.1\% agreement, to any learned model at all. Across the literature we surveyed, forecast quality is reported in error terms and not against any downstream control decision.
+
+\textit{Switching cost appears real but local.} Unnecessary switches concentrate almost entirely in S1, where there is no imbalance to act on, and the proposed method's higher switching rate in S2 and S4 returns nothing measurable. On this evidence the forecast-driven configuration costs stability and returns timing. We say configuration rather than forecasting because its lower ratio threshold contributes to both effects and we have not separated the two.
+
+\textit{What remains is the arithmetic of the clearance penalty.} Clearance takes roughly two minutes against peaks lasting fifty. Anticipating the transition can recover at most that two minutes, once, about 4\% of the peak window. The observed margins are of that order, which is consistent with the effect being small because the quantity it operates on is small. We offer this as the reading our evidence best supports rather than as an established cause; we have not run the experiment that would separate it from the others.
+
+For practice the reading is reasonably clear. On a signalised corridor with adaptive signals and genuinely directional demand, a reallocatable median lane is worth having, and it can be driven adequately from measured flow. Forecasting earns its complexity where demand turns over more than once within a peak, and costs stability where it does not.
+
+\section{Limitations}
+Demand is synthetic, driver parameters are SUMO defaults, and nothing is calibrated to a real site, so absolute delay figures carry no field meaning and only the ordering of methods should be read. With one corridor and two junctions there are no network effects, so we cannot say whether reallocating a lane here would simply relocate the bottleneck. Clearance is modelled as a change of lane permissions, which leaves hardware, legal and human-factors questions untouched, and our clearance time derives from free-flow traversal rather than observed driver compliance.
+
+The policy decides greedily, one step at a time, rather than planning across the forecast horizon, and its thresholds come from a grid search rather than being learned from outcomes. A controller optimising over the horizon might extract more from the same forecast than ours does, so our result bounds the greedy threshold policy rather than anticipation as such.
+
+Vehicle insertion caps corridor throughput near 3,300\,veh/h, so the demand range our conclusions cover is narrow and excludes heavy oversaturation, which is precisely the regime in which an extra lane should matter most. The S4 profile is clipped as described in Section IV-E. Repeating the architecture selection with five training seeds instead of three put the LSTM 1.6\% ahead of the GRU on validation MAE, outside the tie band we fixed beforehand, so that choice is not stable under reseeding, though the benchmark indicates it makes little practical difference which is taken.
+
+Finally, the S5 result rests on a single scenario shape with one reversal. It is the only evidence we have that anticipation pays, and it should not be generalised to demand reversals at large without further scenarios.
+
+\section{Conclusion}
+We asked whether a 15-minute directional forecast could drive a reallocatable median lane better than conventional control of a signalised corridor, and to separate that question we built and calibrated a reactive policy of the same architecture driven by measured flow.
+
+Reallocating the lane is highly valuable. Against our configured actuated baseline it removes between a quarter and a half of delay under directional demand, cuts peak-direction queues by up to 44\%, eliminates spillback and leaves throughput unchanged. When demand is balanced neither lane policy changes delay, though only the reactive one achieves that by leaving the lane alone; the forecast-driven policy still switches in four of ten balanced runs and gains nothing by it.
+
+Anticipating the need for reallocation is worth considerably less. Of the four directional scenarios, the forecast-driven policy reliably outperforms the reactive one in a single case, the mid-run reversal, by 5.7\%, achieved by acting eight minutes earlier. Under balanced demand the reactive policy correctly declines switches that the forecast-driven policy attempts. The forecaster is not the limiting factor, since seven learned predictors agree on the lane verdict within 2.5 percentage points. The limit is arithmetic: two minutes of clearance set against a fifty-minute peak leaves little for anticipation to recover.
+
+We also identified and repaired a fault in our initial run set that no outcome measure could have detected, since it concerned an internal junction lane permission, and that only logging the traffic the lane carried could expose. We would specify such logging in advance, as part of any simulation protocol of this kind.
+
+\section*{Reproducibility}
+Code, the saved forecaster, the frozen seeds and every per-run record are in the project repository and evidence folder, with the invalidated first run set kept beside the corrected one. The deployed checkpoint is the seed-1 GRU, 13,186 parameters, SHA-256 \texttt{02bde900a568acc7\allowbreak 0a701665255b8d22\allowbreak efd340aab17de48b\allowbreak fa43530fb895f6ec}. Results were produced under Python 3.13.18, PyTorch 2.15.0, SUMO 1.28.0 through \texttt{libsumo}, NumPy 2.5.3 and SciPy 1.18.1 on Linux; \texttt{environment.txt} in the repository records the captured version output. The corrected run set regenerates with \texttt{./rerun.sh}, which re-runs both calibration grids on seeds 101--110, freezes the winners and executes the 200 evaluation runs into \texttt{results/eval\_fixed}. \texttt{analyze\_fixed.py} produces the tables, \texttt{make\_figures\_fixed.py} the figures, \texttt{model\_bakeoff3.py} the forecaster benchmark, \texttt{test\_guard.py} the safety-rule tests, and \texttt{verify\_paper.py} re-checks every number quoted in this paper against the saved run records. The exact commit and the evidence-folder link are given in the repository README.
+
+\begin{thebibliography}{99}\footnotesize
+\bibitem{} M. Miletić, E. Ivanjko, M. Gregurić, and K. Kušić, ``A review of reinforcement learning applications in adaptive traffic signal control,'' \textit{IET Intell. Transp. Syst.}, vol. 16, no. 10, pp. 1269--1285, 2022.
+\bibitem{} K.-L. A. Yau, J. Qadir, H. L. Khoo, M. H. Ling, and P. Komisarczuk, ``A survey on reinforcement learning models and algorithms for traffic signal control,'' \textit{ACM Comput. Surv.}, vol. 50, no. 3, 2017.
+\bibitem{} M. Noaeen \textit{et al.}, ``Reinforcement learning in urban network traffic signal control: A systematic literature review,'' \textit{Expert Syst. Appl.}, vol. 199, 116830, 2022.
+\bibitem{} H. Xiao \textit{et al.}, ``Intelligent traffic signal control based on reinforcement learning: a survey,'' \textit{Artif. Intell. Rev.}, vol. 59, no. 5, 2026.
+\bibitem{} Z. Sun \textit{et al.}, ``A two-stage robust optimal traffic signal control with reversible lane for isolated intersections,'' \textit{IET Intell. Transp. Syst.}, 2024.
+\bibitem{} K. Ampountolas, H. S. Furtado, and R. C. Carlson, ``Motorway tidal flow lane control,'' in \textit{15th IFAC Symp. Control Transp. Syst.}, 2018, pp. 279--284.
+\bibitem{} W. Li, J. Li, and D. Han, ``Dynamic lane reversal strategy in intelligent transportation systems in smart cities,'' \textit{Sensors}, vol. 23, no. 17, 7402, 2023.
+\bibitem{} Z. Zhao, W. Chen, X. Wu, P. C. Y. Chen, and J. Liu, ``LSTM network: A deep learning approach for short-term traffic forecast,'' \textit{IET Intell. Transp. Syst.}, vol. 11, no. 2, pp. 68--75, 2017.
+\bibitem{} Y. Li, R. Yu, C. Shahabi, and Y. Liu, ``Diffusion convolutional recurrent neural network: Data-driven traffic forecasting,'' in \textit{ICLR}, 2018.
+\bibitem{} B. Yu, H. Yin, and Z. Zhu, ``Spatio-temporal graph convolutional networks,'' in \textit{IJCAI}, 2018.
+\bibitem{} Z. Wu, S. Pan, G. Long, J. Jiang, and C. Zhang, ``Graph WaveNet for deep spatial-temporal graph modeling,'' in \textit{IJCAI}, 2019.
+\bibitem{} X. Qi, W. Hu, B. Li, and K. Han, ``STGNN-FAM: A traffic flow prediction model for spatiotemporal graph networks based on fusion of attention mechanisms,'' \textit{J. Adv. Transp.}, 2023.
+\bibitem{} J. Cai \textit{et al.}, ``Reversible lane optimization of the urban road network considering adjustment time constraints,'' \textit{Sustainability}, vol. 15, no. 2, 2023.
+\bibitem{} L. Mao \textit{et al.}, ``Design of real-time dynamic reversible lane in intelligent cooperative vehicle infrastructure system,'' \textit{J. Adv. Transp.}, vol. 2020, 8838896, 2020.
+\bibitem{} G. Zhou \textit{et al.}, ``Collaborative control optimization on reversible lanes in intersection group,'' \textit{J. Adv. Transp.}, vol. 2020, 2020.
+\bibitem{} X. Xie, L. Dong, H. Gu, H. Li, and L. Zhang, ``A collaborative method on reversible lane clearance and signal coordination control in associated intersection,'' \textit{J. Adv. Transp.}, 2023.
+\bibitem{} L. Dong, X. Xie, J. Lu, L. Feng, and L. Zhang, ``OAS deep Q-learning-based fast and smooth control method for traffic signal transition in urban arterial tidal lanes,'' \textit{Sensors}, vol. 24, no. 6, 1845, 2024.
+\bibitem{} S. Striewski, I. Thomsen, and S. Tomforde, ``Adaptive approaches for tidal-flow lanes in urban-road networks,'' \textit{Future Transp.}, vol. 2, no. 3, pp. 567--588, 2022.
+\bibitem{} L. Lobonț and A. M. Pînzariu, ``Effects of reversible lane implementation, a case study simulation,'' \textit{MATEC Web Conf.}, vol. 290, 06006, 2019.
+\bibitem{} A. Khan, M. M. Fouda, D.-T. Do, A. Almaleh, and A. U. Rahman, ``Short-term traffic prediction using deep learning long short-term memory: Taxonomy, applications, challenges, and future trends,'' \textit{IEEE Access}, 2023.
+\bibitem{} K. Lee, M. Eo, E. Jung, Y. Yoon, and W. Rhee, ``Short-term traffic prediction with deep neural networks: A survey,'' \textit{IEEE Access}, vol. 9, pp. 54739--54756, 2021.
+\bibitem{} H.-X. Hu, Q. Hu, G. Tan, Y. Zhang, and Z.-Z. Lin, ``A multi-layer model based on transformer and deep learning for traffic flow prediction,'' \textit{IEEE Trans. Intell. Transp. Syst.}, vol. 25, no. 1, 2024.
+\bibitem{} D. Krajzewicz, J. Erdmann, M. Behrisch, and L. Bieker, ``Recent development and applications of SUMO,'' \textit{Int. J. Adv. Syst. Meas.}, vol. 5, no. 3\&4, pp. 128--138, 2012.
+\bibitem{} P. A. Lopez \textit{et al.}, ``Microscopic traffic simulation using SUMO,'' in \textit{IEEE ITSC}, 2018.
+\bibitem{} C. Liu, H. Yang, R. Ke, and Y. Wang, ``Toward a dynamic reversible lane management strategy by empowering learning-based predictive assignment scheme,'' \textit{IEEE Trans. Intell. Transp. Syst.}, vol. 23, no. 12, pp. 23311--23322, Dec. 2022.
+\bibitem{} L. Conceição, G. Homem de Almeida Correia, and J. P. Tavares, ``The reversible lane network design problem (RL-NDP) for smart cities with automated traffic,'' \textit{Sustainability}, vol. 12, no. 3, 1226, 2020.
+\bibitem{} D. Pérez-Méndez, C. Gershenson, M. E. Lárraga, and J. L. Mateos, ``Modeling adaptive reversible lanes: A cellular automata approach,'' \textit{PLOS ONE}, vol. 16, no. 1, e0244326, 2021.
+\end{thebibliography}
+\balance
+\end{document}
