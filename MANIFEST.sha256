@@ -88,8 +88,8 @@ e12a0f6a90650190e778a1ff7ffd2005cbcf64dec6f01cd04ecf53e76ea57f17  figures_fixed/
 8e75e614cf45bb327f487cb475870444da9161e21199a9a3c50cede93a8cabf9  network/tls.add.xml
 
 # paper/ -- Manuscript source and compiled PDF (2 files)
-20511bd3c8e260f5220a3e00e414bd79721a539497d4a1cdcfa38128efb871fe  paper/LA7187_paper_IEEE.pdf
-1ff81fad52065c487a0067e0a721f7ece64d195840f0384e148886c2ffd682ab  paper/LA7187_paper_IEEE.tex
+6c72ef3ce265dfab04f80d2422477a864df645c1c024b5dbd424d14677063e7b  paper/LA7187_paper_IEEE.pdf
+2f36859f552e256b7eb77820a66409b05fdca797173b2427a0f840ae4f6b410d  paper/LA7187_paper_IEEE.tex
 
 # results/ -- Experiment records (417 files). eval_fixed/ is the corrected set behind
 # every reported figure; eval/ is the original faulty-network set, kept so the correction is auditable.
