@@ -5,7 +5,7 @@
 # A clean run prints "OK" for every line and nothing else.
 
 # Scope. Committed files only. Four things sit beside the runs locally and are not committed:
-#   - compressed SUMO tripinfo output, results/*/*.tripinfo.xml.gz, 92 MB per run set; everything
+#   - compressed SUMO tripinfo output, results/*/*.tripinfo.xml.gz, 52 MB per run set; everything
 #     derived from it is in the per-run JSON listed below
 #   - the frozen demand route files, results/*/demand_cache/, 40 MB per run set. These are
 #     byte-identical across the corrected and the original set, all 50 files, which is itself
@@ -24,7 +24,7 @@
 # Source, scripts and documentation at the repository root (28 files)
 82b13612c8c36552c8e6e9504ff287cd2f3ac99e85f6efd0f0645c922e3d2852  .gitignore
 46fca7fb1c230a1033624cf0b7386800ef8af7320508d7a2b0336f3c07abeb8a  PATCH_NOTES.md
-97e771740515cf08e22b73348811498f7f56cc8f69791e3f0b172ce215eed511  README.md
+001d058370fcd5f3f6ab8f1172bcf6e5309f2af67a1676acc1f0debba07d76c9  README.md
 7213ca6a3b6c3a6e52b6e87c9d2043fcf549e22ef27ad2660bc1e0da6a1c87ae  aggregate.py
 bf9154220e0bebca6e9a04e3c4644cc5a1e2af909a89d2ffac52aad86a42c96b  analyze.py
 8291bc164ff6b04f80ac8679a09b8040b542cdc12d768e4430616aa37c3b8097  analyze_fixed.py
@@ -88,8 +88,8 @@ e12a0f6a90650190e778a1ff7ffd2005cbcf64dec6f01cd04ecf53e76ea57f17  figures_fixed/
 8e75e614cf45bb327f487cb475870444da9161e21199a9a3c50cede93a8cabf9  network/tls.add.xml
 
 # paper/ -- Manuscript source and compiled PDF (2 files)
-b950e0393acf831335a4845cc2accbd8ea3079343951750cf2b709b68db8f150  paper/LA7187_paper_IEEE.pdf
-eae9dffa8b1951cc4e2c2cfc019407ae4037b18705c72cc4289fb09aecdb9de0  paper/LA7187_paper_IEEE.tex
+20511bd3c8e260f5220a3e00e414bd79721a539497d4a1cdcfa38128efb871fe  paper/LA7187_paper_IEEE.pdf
+1ff81fad52065c487a0067e0a721f7ece64d195840f0384e148886c2ffd682ab  paper/LA7187_paper_IEEE.tex
 
 # results/ -- Experiment records (417 files). eval_fixed/ is the corrected set behind
 # every reported figure; eval/ is the original faulty-network set, kept so the correction is auditable.

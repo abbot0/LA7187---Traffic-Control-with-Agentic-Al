@@ -179,9 +179,9 @@ produced the published results that run gives delay 23.3845 s, throughput 7675 a
 the same three numbers on a new machine mean the toolchain is correct. A transcript of this
 sequence executed in an empty directory is in `evidence/clean_install.log`.
 
-Disk: a clean clone is about 6 MB. A full reproduction writes about 5 GB, of which the two calibration
-grids are 2.3 GB and the forecaster history 234 MB; the 200 evaluation runs add 92 MB, almost all of it
-compressed tripinfo output. Time: a single run is a few
+Disk: a clean clone is about 4 MB. A full reproduction writes about 2.6 GB, of which the two calibration
+grids are 2.3 GB and the forecaster history 234 MB; the 200 evaluation runs add 92 MB, of which 52 MB is
+compressed tripinfo output and 40 MB the frozen demand files. Time: a single run is a few
 seconds, and the calibration grids dominate the total.
 
 ## How to run
@@ -303,7 +303,7 @@ clearance, the count of cancelled switches, and all metrics.
 committed: `results/eval_fixed/` holds the 200 corrected runs behind every reported figure and
 `results/eval/` the 200 invalidated ones, about 1.2 MB each, so every number in the paper can be checked
 against raw output from a clean clone with no extra downloads. What is not committed is the compressed
-SUMO `tripinfo` output beside each run (92 MB per set) and the calibration and forecaster-history run
+SUMO `tripinfo` output beside each run (52 MB per set) and the calibration and forecaster-history run
 folders (`results/calib_fixed/` 2.3 GB, `results/train/` 234 MB); those are in the shared evidence folder,
 and the calibration *winners* are committed as `results/calib_fixed_B3.json` and `results/calib_fixed_P.json`.
 Rows below marked *(evidence folder)* are the ones not in the repository.
@@ -322,7 +322,7 @@ Rows below marked *(evidence folder)* are the ones not in the repository.
 | `results/final_summary_fixed.json` | Means plus paired comparisons with percentage change and p-values |
 | `figures_fixed/` | Figures regenerated from the corrected set |
 
-Raw SUMO `tripinfo` output is compressed next to each run and is not committed, at 92 MB per run set.
+Raw SUMO `tripinfo` output is compressed next to each run and is not committed, at 52 MB per run set.
 Everything derived from it — all metrics and the full lane-switch log with the time and duration of every
 clearance — is inside the committed per-run JSON.
 
